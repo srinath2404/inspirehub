@@ -1,8 +1,10 @@
 """FastAPI application for Equipment module v2."""
 
 import argparse
+import asyncio
 import logging
 import secrets
+import signal
 import sys
 import time
 from collections import defaultdict
@@ -45,6 +47,8 @@ RATE_LIMIT_WINDOW = 1.0  # Time window in seconds
 
 # Shutdown token for graceful shutdown
 shutdown_token: str | None = None
+# Event loop reference for graceful shutdown
+main_event_loop: asyncio.AbstractEventLoop | None = None
 
 
 class RateLimiter:
@@ -155,15 +159,23 @@ def health_check():
 
 
 @app.post("/api/shutdown")
-def shutdown(token: str):
+async def shutdown(token: str):
     """Graceful shutdown endpoint (requires valid token)."""
     # Security: Use constant-time comparison to prevent timing attacks
     # Also ensure shutdown_token is set before comparing
     if not shutdown_token or not token or not secrets.compare_digest(token, shutdown_token):
         raise HTTPException(status_code=403, detail="Invalid shutdown token")
-    # Signal shutdown
-    import os
-    os._exit(0)
+
+    # Schedule graceful shutdown after response is sent
+    async def delayed_shutdown():
+        await asyncio.sleep(0.1)  # Brief delay to allow response to complete
+        if main_event_loop:
+            main_event_loop.call_soon_threadsafe(
+                lambda: signal.raise_signal(signal.SIGTERM)
+            )
+
+    asyncio.create_task(delayed_shutdown())
+    return {"message": "Server shutting down"}
 
 
 # ============================================================
@@ -858,7 +870,7 @@ def check_availability(
 
 def main():
     """Main entry point for the equipment API server."""
-    global shutdown_token
+    global shutdown_token, main_event_loop
 
     parser = argparse.ArgumentParser(description="Equipment API Server v2")
     parser.add_argument("--port", type=int, default=8090, help="Port to run on")
@@ -876,13 +888,22 @@ def main():
     print(f"READY:{args.port}:{shutdown_token}", flush=True)
     logger.info(f"Equipment API starting on {args.host}:{args.port}")
 
-    # Run server with logging
-    uvicorn.run(
+    # Store event loop reference for graceful shutdown
+    main_event_loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(main_event_loop)
+
+    # Configure uvicorn with graceful shutdown support
+    config = uvicorn.Config(
         app,
         host=args.host,
         port=args.port,
-        log_level="info"
+        log_level="info",
+        loop="asyncio"
     )
+    server = uvicorn.Server(config)
+
+    # Run server (handles SIGTERM gracefully)
+    main_event_loop.run_until_complete(server.serve())
 
 
 if __name__ == "__main__":
