@@ -179,7 +179,7 @@ function showErrorToast(errorMessage: string): void {
     if (!toast) return;
 
     // Show the toast
-    toast.style.display = 'flex';
+    toast.classList.add('visible');
     toast.classList.remove('hiding');
 
     // Auto-dismiss after timeout
@@ -208,7 +208,7 @@ function hideErrorToast(): void {
     // Animate out
     toast.classList.add('hiding');
     setTimeout(() => {
-        toast.style.display = 'none';
+        toast.classList.remove('visible');
         toast.classList.remove('hiding');
     }, 300);
 }

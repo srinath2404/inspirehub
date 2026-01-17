@@ -106,7 +106,7 @@ html, body {
     position: fixed;
     bottom: 24px;
     right: 24px;
-    display: flex;
+    display: none;
     align-items: center;
     gap: 12px;
     padding: 12px 16px;
@@ -196,4 +196,8 @@ html, body {
 .error-toast-dismiss:hover {
     background: rgba(255, 255, 255, 0.1);
     color: #f1f5f9;
+}
+
+.error-toast.visible {
+    display: flex;
 }
