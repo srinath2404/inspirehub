@@ -9,9 +9,11 @@ import { initConfig, isFirstRun, getBranchId, setBranchId } from './config-manag
 import { initFileLogger, mainLog, logRendererError, logRendererConsole, getLogFilePath } from './file-logger';
 import { addLog, getLogs, getLogsForBugSpray, hasErrorLogs, clearLogs, getSources, LogLevel, LogEntry } from './shell-logger';
 import { moduleRegistry } from './module-registry';
+import { MenuBuilder, createMenuBuilder } from './menu-builder';
 
 let mainWindow: BrowserWindow | null = null;
 let bugReporter: BugReporter | null = null;
+let menuBuilder: MenuBuilder | null = null;
 
 interface BackendEventListeners {
     crashed: (info: any) => void;
@@ -114,110 +116,35 @@ function createWindow(): void {
     });
 }
 
-function createMenu(): void {
-    const template: Electron.MenuItemConstructorOptions[] = [
-        {
-            label: 'File',
-            submenu: [
-                {
-                    label: 'Open PDF...',
-                    accelerator: 'CmdOrCtrl+O',
-                    click: async () => {
-                        if (!mainWindow) return;
-                        const result: Electron.OpenDialogReturnValue = await dialog.showOpenDialog(mainWindow, {
-                            properties: ['openFile'],
-                            filters: [{ name: 'PDF Files', extensions: ['pdf'] }]
-                        });
-                        if (!result.canceled && result.filePaths.length > 0) {
-                            mainWindow.webContents.send('file-opened', result.filePaths[0]);
-                        }
-                    }
-                },
-                { type: 'separator' },
-                {
-                    label: 'Export PDF...',
-                    accelerator: 'CmdOrCtrl+S',
-                    click: () => {
-                        if (mainWindow) {
-                            mainWindow.webContents.send('request-export');
-                        }
-                    }
-                },
-                { type: 'separator' },
-                { role: 'quit' }
-            ]
-        },
-        {
-            label: 'Edit',
-            submenu: [
-                { role: 'undo' },
-                { role: 'redo' },
-                { type: 'separator' },
-                { role: 'cut' },
-                { role: 'copy' },
-                { role: 'paste' },
-                { role: 'selectAll' }
-            ]
-        },
-        {
-            label: 'View',
-            submenu: [
-                { role: 'reload' },
-                { role: 'forceReload' },
-                // Only include DevTools in development (app.isPackaged is false when running from source)
-                ...(!app.isPackaged ? [{ role: 'toggleDevTools' as const }] : []),
-                { type: 'separator' },
-                { role: 'resetZoom' },
-                { role: 'zoomIn' },
-                { role: 'zoomOut' }
-            ]
-        },
-        {
-            label: 'Window',
-            submenu: [
-                { role: 'minimize' },
-                { role: 'close' }
-            ]
-        },
-        {
-            label: 'Help',
-            submenu: [
-                {
-                    label: 'Bug Spray...',
-                    accelerator: 'CmdOrCtrl+Shift+B',
-                    click: () => {
-                        if (mainWindow && !mainWindow.isDestroyed()) {
-                            mainWindow.webContents.send('show-bug-report-modal');
-                        }
-                    }
-                }
-            ]
+/**
+ * Initialize the dynamic menu builder.
+ * Creates menu from module manifests - items only show when module is active.
+ */
+function initMenuBuilder(): void {
+    menuBuilder = createMenuBuilder({
+        modules: moduleRegistry.getAllModules(),
+        activeModuleId: null, // No module active initially
+        mainWindow,
+        onMenuAction: (moduleId: string, action: string) => {
+            // Forward menu actions to the renderer
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send('menu-action', { moduleId, action });
+            }
         }
-    ];
-
-    // macOS specific menu adjustments
-    if (process.platform === 'darwin') {
-        template.unshift({
-            label: app.name,
-            submenu: [
-                { role: 'about' },
-                { type: 'separator' },
-                { role: 'services' },
-                { type: 'separator' },
-                { role: 'hide' },
-                { role: 'hideOthers' },
-                { role: 'unhide' },
-                { type: 'separator' },
-                { role: 'quit' }
-            ]
-        });
-    }
-
-    const menu = Menu.buildFromTemplate(template);
-    Menu.setApplicationMenu(menu);
+    });
+    menuBuilder.buildAndApply();
 }
 
 // IPC Handlers
+
+// Active module tracking - update menu when module changes
+ipcMain.on('set-active-module', (event, moduleId: string | null) => {
+    console.log('Active module changed:', moduleId);
+    if (menuBuilder) {
+        menuBuilder.setActiveModule(moduleId);
+    }
+});
+
 ipcMain.handle('get-python-port', (): number | null => {
     return getPythonPort();
 });
@@ -782,8 +709,8 @@ app.whenReady().then(async () => {
         // Equipment backend is optional - continue without it
     }
 
-    createMenu();
     createWindow();
+    initMenuBuilder();
     setupBackendEventListeners();
 });
 
@@ -791,6 +718,9 @@ app.whenReady().then(async () => {
 app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
         createWindow();
+        if (menuBuilder) {
+            menuBuilder.setMainWindow(mainWindow);
+        }
         setupBackendEventListeners();
     }
 });
