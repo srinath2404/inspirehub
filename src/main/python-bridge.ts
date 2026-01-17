@@ -103,7 +103,7 @@ function getPythonPath(): PythonPathInfo {
             );
         }
 
-        const backendScript = path.join(projectRoot, 'python/price_list/backend.py');
+        const backendScript = path.join(projectRoot, 'modules/price-list/backend/backend.py');
         if (!fs.existsSync(backendScript)) {
             throw new Error(`Python backend script not found at: ${backendScript}`);
         }
@@ -525,10 +525,15 @@ function getEquipmentPath(): PythonPathInfo {
             );
         }
 
-        // Equipment backend runs as a module from python/ directory
+        // Equipment backend runs from modules/equipment/backend/ directory
+        // Use relative path since cwd will be set to that directory
+        const backendDir = path.join(projectRoot, 'modules/equipment/backend');
+        if (!fs.existsSync(path.join(backendDir, 'api.py'))) {
+            throw new Error(`Equipment backend script not found at: ${path.join(backendDir, 'api.py')}`);
+        }
         return {
             executable: venvPython,
-            args: ['-m', 'equipment.api']
+            args: ['api.py']
         };
     }
 
@@ -590,9 +595,9 @@ async function startEquipmentBackend(): Promise<number> {
         const fullArgs = [...args, '--port', port.toString()];
         const sanitizedEnv = createSanitizedEnv();
 
-        // For module execution, set working directory to python/
+        // For module execution, set working directory to modules/equipment/backend/
         const cwd = process.env.NODE_ENV === 'development'
-            ? path.join(__dirname, '../../python')
+            ? path.join(__dirname, '../../modules/equipment/backend')
             : undefined;
 
         equipmentProcess = spawn(executable, fullArgs, {
