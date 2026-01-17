@@ -29,10 +29,10 @@ export class ModuleRegistry {
       this.modulesPath = modulesPath;
     } else {
       // In production (packaged app), modules are in resources/modules
-      // In development, modules are in the project root
+      // In development, modules are in dist/modules (compiled output)
       this.modulesPath = app.isPackaged
         ? path.join(process.resourcesPath, "modules")
-        : path.join(app.getAppPath(), "modules");
+        : path.join(app.getAppPath(), "dist/modules");
     }
   }
 
