@@ -96,6 +96,36 @@ function setupMenuActionListener(): void {
     console.log('Menu action listener initialized');
 }
 
+/**
+ * Set up listener for file-opened events from the main process.
+ * Forwards file paths to the active module's iframe.
+ */
+function setupFileOpenedListener(): void {
+    if (!window.api?.onFileOpened) {
+        console.warn('File opened listener not available');
+        return;
+    }
+
+    window.api.onFileOpened((filePath: string) => {
+        console.log('File opened event received:', filePath);
+
+        const appFrame = document.getElementById('app-frame') as HTMLIFrameElement;
+        if (!appFrame?.contentWindow) {
+            console.error('App frame not available');
+            return;
+        }
+
+        // Forward as api-event for api-bootstrap to receive
+        appFrame.contentWindow.postMessage({
+            type: 'api-event',
+            method: 'onFileOpened',
+            args: [filePath]
+        }, '*');
+    });
+
+    console.log('File opened listener initialized');
+}
+
 interface AppConfig {
     id: string;
     name: string;
@@ -384,6 +414,9 @@ async function initShell(): Promise<void> {
 
     // Set up menu action listener to forward menu actions to active module
     setupMenuActionListener();
+
+    // Set up file opened listener to forward file paths to active module
+    setupFileOpenedListener();
 
     // Set up error capture
     setupErrorCapture();
