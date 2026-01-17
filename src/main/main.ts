@@ -8,6 +8,7 @@ import { BugReporter } from './bug-reporter';
 import { initConfig, isFirstRun, getBranchId, setBranchId } from './config-manager';
 import { initFileLogger, mainLog, logRendererError, logRendererConsole, getLogFilePath } from './file-logger';
 import { addLog, getLogs, getLogsForBugSpray, hasErrorLogs, clearLogs, getSources, LogLevel, LogEntry } from './shell-logger';
+import { moduleRegistry } from './module-registry';
 
 let mainWindow: BrowserWindow | null = null;
 let bugReporter: BugReporter | null = null;
@@ -305,6 +306,16 @@ ipcMain.handle('shell-log-clear', (): void => {
 
 ipcMain.handle('shell-log-sources', (): string[] => {
     return getSources();
+});
+
+// Module registry IPC handler
+ipcMain.handle('get-modules', () => {
+    return moduleRegistry.getAllModules().map(m => ({
+        id: m.id,
+        name: m.name,
+        icon: m.icon,
+        path: moduleRegistry.getUIPath(m.id)
+    }));
 });
 
 ipcMain.handle('open-file-dialog', async (): Promise<string | null> => {
@@ -735,6 +746,10 @@ app.whenReady().then(async () => {
 
     // Initialize configuration
     initConfig();
+
+    // Discover modules
+    console.log('Discovering modules...');
+    await moduleRegistry.discoverModules();
 
     // Check for first run and prompt for branch ID
     if (isFirstRun()) {

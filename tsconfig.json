@@ -4,7 +4,7 @@
     "module": "commonjs",
     "lib": ["ES2020", "DOM"],
     "outDir": "./dist",
-    "rootDir": "./src",
+    "rootDirs": ["./src", "./modules"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -14,12 +14,14 @@
     "types": ["node", "jest"]
   },
   "include": [
-    "src/**/*"
+    "src/**/*",
+    "modules/*/ui/**/*"
   ],
   "exclude": [
     "node_modules",
     "dist",
     "python",
+    "modules/*/backend",
     "src/__tests__"
   ]
 }
