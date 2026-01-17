@@ -61,16 +61,22 @@ function initShellBridge(): void {
 
 interface AppConfig {
     id: string;
+    name: string;
+    icon: string;
     path: string;
 }
 
-const apps: AppConfig[] = [
-    { id: 'price-list', path: '../apps/price-list/index.html' },
-    { id: 'equipment', path: '../apps/equipment/index.html' },
-    { id: 'bugspray', path: '../apps/bugspray/index.html' }
-];
+// Apps loaded dynamically from module registry + hardcoded hub services
+let apps: AppConfig[] = [];
+let currentApp: string = '';
 
-let currentApp: string = 'price-list';
+// Bugspray is a hub service, not a module - hardcoded
+const BUGSPRAY_CONFIG: AppConfig = {
+    id: 'bugspray',
+    name: 'Bug Spray',
+    icon: 'bug',  // SVG icon identifier
+    path: '../apps/bugspray/index.html'
+};
 
 // Error toast state
 const promptedErrors = new Set<string>();
@@ -232,7 +238,110 @@ function setupIframeErrorCapture(iframe: HTMLIFrameElement, appId: string): void
     });
 }
 
-function initShell(): void {
+/**
+ * Create SVG icon for bugspray (hub service with hardcoded icon)
+ */
+function createBugSprayIcon(): string {
+    return `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M8 2l1.88 1.88"></path>
+        <path d="M14.12 3.88 16 2"></path>
+        <path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"></path>
+        <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"></path>
+        <path d="M12 20v-9"></path>
+        <path d="M6.53 9C4.6 8.8 3 7.1 3 5"></path>
+        <path d="M6 13H2"></path>
+        <path d="M3 21c0-2.1 1.7-3.9 3.8-4"></path>
+        <path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"></path>
+        <path d="M22 13h-4"></path>
+        <path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"></path>
+    </svg>`;
+}
+
+/**
+ * Render navigation items dynamically based on loaded modules
+ */
+function renderNavigation(): void {
+    const navItemsContainer = document.querySelector('.nav-items');
+    if (!navItemsContainer) {
+        console.error('Navigation container not found');
+        return;
+    }
+
+    // Clear existing navigation
+    navItemsContainer.innerHTML = '';
+
+    // Render each app
+    apps.forEach((app, index) => {
+        const button = document.createElement('button');
+        button.className = 'nav-item' + (index === 0 ? ' active' : '');
+        button.setAttribute('data-app', app.id);
+        button.setAttribute('title', app.name);
+
+        // Create icon element
+        let iconHtml: string;
+        if (app.icon === 'bug') {
+            // Special case for bugspray SVG icon
+            iconHtml = createBugSprayIcon();
+        } else {
+            // Emoji icon from module manifest
+            iconHtml = `<span class="nav-icon nav-icon-emoji">${app.icon}</span>`;
+        }
+
+        button.innerHTML = `
+            ${iconHtml}
+            <span class="nav-label">${app.name}</span>
+        `;
+
+        // Add click handler
+        button.addEventListener('click', () => {
+            if (app.id !== currentApp) {
+                navigateToApp(app.id);
+            }
+        });
+
+        navItemsContainer.appendChild(button);
+    });
+}
+
+/**
+ * Load modules from the registry and initialize navigation
+ */
+async function loadModules(): Promise<void> {
+    try {
+        const api = window.api;
+        if (!api || !api.getModules) {
+            console.error('Module API not available');
+            return;
+        }
+
+        const modules = await api.getModules();
+        console.log('Loaded modules from registry:', modules);
+
+        // Convert modules to AppConfig format
+        apps = modules.map((m: { id: string; name: string; icon: string; path: string }) => ({
+            id: m.id,
+            name: m.name,
+            icon: m.icon,
+            path: m.path
+        }));
+
+        // Add bugspray as a hub service
+        apps.push(BUGSPRAY_CONFIG);
+
+        // Set default app to first module
+        if (apps.length > 0) {
+            currentApp = apps[0].id;
+        }
+
+    } catch (error) {
+        console.error('Failed to load modules:', error);
+        // Fallback to bugspray only
+        apps = [BUGSPRAY_CONFIG];
+        currentApp = 'bugspray';
+    }
+}
+
+async function initShell(): Promise<void> {
     // Initialize API bridge for iframe communication
     initShellBridge();
 
@@ -242,7 +351,6 @@ function initShell(): void {
     // Set up error toast
     setupErrorToast();
 
-    const navItems = document.querySelectorAll('.nav-item');
     const appFrame = document.getElementById('app-frame') as HTMLIFrameElement;
 
     if (!appFrame) {
@@ -250,21 +358,21 @@ function initShell(): void {
         return;
     }
 
-    // Set up error capture for iframe
-    setupIframeErrorCapture(appFrame, currentApp);
+    // Load modules from registry
+    await loadModules();
 
-    // Set up navigation click handlers
-    navItems.forEach(item => {
-        item.addEventListener('click', () => {
-            const appId = item.getAttribute('data-app');
-            if (appId && appId !== currentApp) {
-                navigateToApp(appId);
-            }
-        });
-    });
+    // Render navigation based on loaded modules
+    renderNavigation();
+
+    // Set up error capture for iframe
+    if (currentApp) {
+        setupIframeErrorCapture(appFrame, currentApp);
+    }
 
     // Load default app
-    navigateToApp(currentApp);
+    if (currentApp) {
+        navigateToApp(currentApp);
+    }
 }
 
 function navigateToApp(appId: string): void {

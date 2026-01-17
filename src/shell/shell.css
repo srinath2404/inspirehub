@@ -71,6 +71,14 @@ html, body {
     margin-bottom: 4px;
 }
 
+.nav-icon-emoji {
+    font-size: 20px;
+    line-height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .nav-label {
     font-size: 9px;
     font-weight: 500;

@@ -49,6 +49,9 @@ contextBridge.exposeInMainWorld('api', {
     getEquipmentPort: (): Promise<any> => safeInvoke('get-equipment-port'),
     getEquipmentStatus: (): Promise<any> => safeInvoke('get-equipment-status'),
 
+    // Module registry
+    getModules: (): Promise<Array<{ id: string; name: string; icon: string; path: string }>> => safeInvoke('get-modules'),
+
     // Branch ID (configuration)
     getBranchId: (): Promise<string | null> => safeInvoke('get-branch-id'),
     setBranchId: (branchId: string): Promise<{ success: boolean; error?: string }> => safeInvoke('set-branch-id', branchId),

@@ -6,19 +6,82 @@
 const fs = require('fs');
 const path = require('path');
 
-// Asset configurations: [sourceDir, destDir, files[]]
-const assets = [
+const projectRoot = path.join(__dirname, '..');
+
+// Static asset configurations: [sourceDir, destDir, files[]]
+// These are non-module assets that need explicit paths
+const staticAssets = [
     // Shell (includes Bug Spray modal - shared component)
     ['src/shell', 'dist/shell', ['index.html', 'shell.css', 'bug-report-modal.css']],
-    // Price List app
-    ['src/apps/price-list', 'dist/apps/price-list', ['index.html', 'editor.css']],
-    // Equipment app
-    ['src/apps/equipment', 'dist/apps/equipment', ['index.html', 'equipment.css']],
-    // Bug Spray app
+    // Bug Spray app (still in src/apps/)
     ['src/apps/bugspray', 'dist/apps/bugspray', ['index.html', 'bugspray.css']]
 ];
 
-for (const [srcDir, destDir, files] of assets) {
+/**
+ * Copy files matching extensions from source to destination directory
+ */
+function copyFilesWithExtensions(srcDir, destDir, extensions) {
+    if (!fs.existsSync(srcDir)) {
+        return;
+    }
+
+    fs.mkdirSync(destDir, { recursive: true });
+
+    const files = fs.readdirSync(srcDir);
+    for (const file of files) {
+        const ext = path.extname(file).toLowerCase();
+        if (extensions.includes(ext)) {
+            const srcPath = path.join(srcDir, file);
+            const destPath = path.join(destDir, file);
+            // Only copy files, not directories
+            if (fs.statSync(srcPath).isFile()) {
+                fs.copyFileSync(srcPath, destPath);
+                console.log(`Copied ${srcPath} -> ${destPath}`);
+            }
+        }
+    }
+}
+
+/**
+ * Dynamically discover and copy module assets
+ */
+function copyModuleAssets() {
+    const modulesDir = path.join(projectRoot, 'modules');
+
+    if (!fs.existsSync(modulesDir)) {
+        console.log('No modules/ directory found');
+        return;
+    }
+
+    // Find all modules (directories with manifest.json)
+    const moduleNames = fs.readdirSync(modulesDir).filter(name => {
+        const modulePath = path.join(modulesDir, name);
+        const manifestPath = path.join(modulePath, 'manifest.json');
+        return fs.statSync(modulePath).isDirectory() && fs.existsSync(manifestPath);
+    });
+
+    console.log(`Found modules: ${moduleNames.join(', ')}`);
+
+    for (const moduleName of moduleNames) {
+        const moduleDir = path.join(modulesDir, moduleName);
+        const destModuleDir = path.join(projectRoot, 'dist', 'modules', moduleName);
+
+        // Copy manifest.json
+        const manifestSrc = path.join(moduleDir, 'manifest.json');
+        const manifestDest = path.join(destModuleDir, 'manifest.json');
+        fs.mkdirSync(destModuleDir, { recursive: true });
+        fs.copyFileSync(manifestSrc, manifestDest);
+        console.log(`Copied ${manifestSrc} -> ${manifestDest}`);
+
+        // Copy UI assets (HTML, CSS only - TypeScript is compiled by tsc)
+        const uiSrcDir = path.join(moduleDir, 'ui');
+        const uiDestDir = path.join(destModuleDir, 'ui');
+        copyFilesWithExtensions(uiSrcDir, uiDestDir, ['.html', '.css']);
+    }
+}
+
+// Copy static assets
+for (const [srcDir, destDir, files] of staticAssets) {
     // Skip if source directory doesn't exist
     if (!fs.existsSync(srcDir)) {
         console.log(`Skipping ${srcDir} (not found)`);
@@ -41,5 +104,8 @@ for (const [srcDir, destDir, files] of assets) {
         }
     }
 }
+
+// Copy module assets dynamically
+copyModuleAssets();
 
 console.log('Asset copy complete');
