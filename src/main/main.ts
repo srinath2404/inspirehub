@@ -575,6 +575,9 @@ async function promptForBranchId(): Promise<boolean> {
             }
         });
 
+        // SECURITY NOTE: This HTML is a static template literal with no interpolated variables.
+        // User input is only handled via IPC (window.api.setBranchId) after the page loads,
+        // and is validated client-side before being sent. No XSS risk from loadURL().
         const htmlContent = `
             <!DOCTYPE html>
             <html>
