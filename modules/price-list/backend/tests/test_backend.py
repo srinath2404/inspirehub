@@ -816,11 +816,11 @@ class TestPOSTLoadEndpoint:
     @patch('backend.rate_limiter.is_allowed')
     @patch('backend.load_pdf')
     @patch('backend.validate_pdf_path')
-    def test_load_handles_unexpected_error(self, mock_validate, mock_load, mock_rate):
-        """Test 500 error for unknown exceptions."""
+    def test_load_handles_runtime_error(self, mock_validate, mock_load, mock_rate):
+        """Test 500 error for RuntimeError (PyMuPDF internal errors)."""
         mock_rate.return_value = True
         mock_validate.return_value = '/path/to/file.pdf'
-        mock_load.side_effect = Exception("Unexpected error")
+        mock_load.side_effect = RuntimeError("PyMuPDF internal error")
 
         handler = Mock(spec=APIHandler)
         handler.client_address = ('127.0.0.1', 12345)
@@ -837,8 +837,39 @@ class TestPOSTLoadEndpoint:
 
         APIHandler.do_POST(handler)
 
-        args = handler.send_json.call_args[0][0]
+        args, status = handler.send_json.call_args[0]
         assert args['success'] is False
+        assert status == 500
+        assert 'PDF processing error' in args['error']
+
+    @patch('backend.rate_limiter.is_allowed')
+    @patch('backend.load_pdf')
+    @patch('backend.validate_pdf_path')
+    def test_load_handles_malformed_pdf_structure(self, mock_validate, mock_load, mock_rate):
+        """Test 400 error for malformed PDF structure (KeyError/IndexError)."""
+        mock_rate.return_value = True
+        mock_validate.return_value = '/path/to/file.pdf'
+        mock_load.side_effect = KeyError("missing 'blocks' key")
+
+        handler = Mock(spec=APIHandler)
+        handler.client_address = ('127.0.0.1', 12345)
+        handler.path = '/api/load'
+        handler._check_rate_limit = Mock(return_value=False)  # Not rate limited
+        handler.headers = Mock()
+        handler.headers.get = Mock(side_effect=lambda k, d=None: {'Content-Length': '30'}.get(k, d))
+        handler.rfile = Mock()
+        handler.rfile.read = Mock(return_value=b'{"pdf_path": "/path/to/file.pdf"}')
+        handler.connection = Mock()
+        handler.connection.gettimeout = Mock(return_value=30.0)
+        handler.connection.settimeout = Mock()
+        handler.send_json = Mock()
+
+        APIHandler.do_POST(handler)
+
+        args, status = handler.send_json.call_args[0]
+        assert args['success'] is False
+        assert status == 400
+        assert 'unexpected structure' in args['error']
 
 
 class TestPOSTExportEndpoint:
