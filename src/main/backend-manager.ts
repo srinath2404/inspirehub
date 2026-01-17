@@ -232,7 +232,8 @@ function getVenvPythonPath(): string | null {
   }
 
   // Development: use project's virtual environment
-  const projectRoot = path.join(__dirname, "../..");
+  // Use app.getAppPath() for robust path resolution instead of hardcoded relative paths
+  const projectRoot = app.getAppPath();
   const venvPython =
     process.platform === "win32"
       ? path.join(projectRoot, ".venv", "Scripts", "python.exe")
@@ -423,7 +424,8 @@ export class BackendManager {
         args = ["-m", config.entry];
       } else {
         // Script path
-        const projectRoot = path.join(__dirname, "../..");
+        // Use app.getAppPath() for robust path resolution instead of hardcoded relative paths
+        const projectRoot = app.getAppPath();
         const scriptPath = path.isAbsolute(config.entry)
           ? config.entry
           : path.join(projectRoot, config.entry);
