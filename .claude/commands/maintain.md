@@ -66,9 +66,11 @@ WORKING DIRECTORY: {WORKTREE_PATH}
 2. Read the target file
 3. Implement minimal fix
 4. Run tests (npm test or uv run pytest)
-5. If tests pass: commit and bd close {BEAD_ID}
+5. If tests pass: commit with descriptive message
 6. If tests fail: don't commit, report failure
 ```
+
+**Note:** Agents do NOT run `bd close` - only the orchestrator closes beads after merge (step 4). Running bd commands from worktrees on fix branches triggers beads to create its own worktree, which blocks checkout of main.
 
 ### 4. Merge & Cleanup
 
