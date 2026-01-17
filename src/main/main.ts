@@ -97,8 +97,8 @@ function createWindow(): void {
         // Extract source file name from full path
         const sourceName = sourceId ? sourceId.split('/').pop()?.replace(/\?.*$/, '') : 'unknown';
 
-        // Output ALL console messages to terminal for debugging
-        console.log(`[Renderer ${levelName}] [${sourceName}:${line}] ${message}`);
+        // Output ALL console messages using logger for debugging
+        mainLog.debug(`[Renderer ${levelName}] [${sourceName}:${line}] ${message}`);
 
         // Log warnings and errors to file
         if (level >= 2) {
@@ -575,6 +575,9 @@ async function promptForBranchId(): Promise<boolean> {
             }
         });
 
+        // SECURITY NOTE: This HTML is a static template literal with no interpolated variables.
+        // User input is only handled via IPC (window.api.setBranchId) after the page loads,
+        // and is validated client-side before being sent. No XSS risk from loadURL().
         const htmlContent = `
             <!DOCTYPE html>
             <html>

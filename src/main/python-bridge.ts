@@ -65,7 +65,10 @@ function clearLogOnStartup(): void {
 function log(msg: string): void {
     const timestamp = new Date().toISOString();
     const line = `${timestamp} - ${msg}\n`;
-    console.log(msg);
+    // Only output to console in development, not in production
+    if (!app.isPackaged) {
+        console.log(msg);
+    }
     try {
         rotateLogIfNeeded();
         fs.appendFileSync(logFile, line);
@@ -361,8 +364,9 @@ async function startPythonBackend(): Promise<number> {
                     // Security: Log only that READY was received, no token metadata
                     log(`[Python stdout] READY signal received on port ${pythonPort}`);
                     finish(true, pythonPort);
-                    return; // Don't log the raw READY line containing the token
                 }
+                // Security: Never log raw output containing READY (may contain shutdown token)
+                return;
             }
 
             // Log other stdout lines normally
@@ -665,8 +669,9 @@ async function startEquipmentBackend(): Promise<number> {
                     equipmentEvents.emit('status-change', equipmentStatus);
                     log(`[Equipment stdout] READY signal received on port ${equipmentPort}`);
                     finish(true, equipmentPort);
-                    return;
                 }
+                // Security: Never log raw output containing READY (may contain shutdown token)
+                return;
             }
 
             log(`[Equipment stdout] ${output}`);

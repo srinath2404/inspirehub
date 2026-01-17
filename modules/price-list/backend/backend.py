@@ -236,10 +236,27 @@ class APIHandler(BaseHTTPRequestHandler):
                 port_num = int(port_part)
                 if 1 <= port_num <= 65535:
                     return origin
-        # Allow file:// protocol for Electron (only local file access)
-        # Security: Only allow the exact "file://" origin that Electron sends
-        # Reject any file:// origin with a path component to prevent malicious local files
-        # from making requests (e.g., file:///malicious/page.html)
+        # Allow file:// protocol for Electron desktop app (CORS design decision)
+        #
+        # Security context: This backend runs as a localhost HTTP server (127.0.0.1)
+        # spawned by and exclusively serving a local Electron application. Electron
+        # loads local HTML pages via file:// protocol, which browsers send as the
+        # CORS origin. We accept file:// origins because:
+        #
+        # 1. Desktop app context: Unlike a web server, this backend is never exposed
+        #    to the internet. It binds only to 127.0.0.1 and is unreachable remotely.
+        #
+        # 2. Electron's file:// origin: When Electron loads src/apps/price-list/index.html,
+        #    the browser sends "file://" (without path) as the Origin header. This is
+        #    the standard Electron behavior for local file loading.
+        #
+        # 3. Path restriction: We only accept the exact origin "file://" (no path).
+        #    Origins like "file:///malicious/page.html" are rejected below to prevent
+        #    other local HTML files from making requests to this backend.
+        #
+        # 4. Defense in depth: Even if a malicious local file somehow bypassed this
+        #    check, the backend only processes PDF files via paths from Electron's
+        #    native file dialogs, and requires a localhost-only shutdown token.
         if origin == 'file://':
             return origin
         if origin.startswith('file://'):
@@ -426,10 +443,14 @@ class APIHandler(BaseHTTPRequestHandler):
                 # Other I/O errors (disk full, network issues, etc.)
                 logger.error(f"I/O error loading PDF - OSError: {e}")
                 self.send_json({'success': False, 'error': 'I/O error while loading PDF'}, 500)
-            except Exception as e:
-                # Catch-all for unexpected errors (KeyError, AttributeError, etc.)
-                logger.error(f"Unexpected error loading PDF - {type(e).__name__}: {e}")
-                self.send_json({'success': False, 'error': 'An unexpected error occurred while loading the PDF'}, 500)
+            except (KeyError, IndexError) as e:
+                # Malformed PDF structure (missing expected fields/elements)
+                logger.error(f"Malformed PDF structure - {type(e).__name__}: {e}")
+                self.send_json({'success': False, 'error': 'PDF has unexpected structure'}, 400)
+            except RuntimeError as e:
+                # Internal PyMuPDF errors
+                logger.error(f"PDF processing error - RuntimeError: {e}")
+                self.send_json({'success': False, 'error': 'PDF processing error'}, 500)
 
         elif self.path == '/api/export':
             try:
@@ -565,10 +586,14 @@ class APIHandler(BaseHTTPRequestHandler):
                 # Other I/O errors (disk full, network issues, etc.)
                 logger.error(f"I/O error during export - OSError: {e}")
                 self.send_json({'success': False, 'error': 'I/O error during export'}, 500)
-            except Exception as e:
-                # Catch-all for unexpected errors
-                logger.error(f"Unexpected error during export - {type(e).__name__}: {e}")
-                self.send_json({'success': False, 'error': 'An unexpected error occurred during export'}, 500)
+            except (KeyError, IndexError) as e:
+                # Malformed PDF structure or data (missing expected fields/elements)
+                logger.error(f"Malformed data structure - {type(e).__name__}: {e}")
+                self.send_json({'success': False, 'error': 'Unexpected data structure error'}, 400)
+            except RuntimeError as e:
+                # Internal PyMuPDF errors
+                logger.error(f"PDF processing error - RuntimeError: {e}")
+                self.send_json({'success': False, 'error': 'PDF processing error'}, 500)
 
         elif self.path == '/api/log':
             # Log endpoint for UI events (used by bug reports)
@@ -696,10 +721,26 @@ def main():
         logger.error(f"Unexpected error starting server: {e}")
         sys.exit(1)
 
-    # Generate a secure shutdown token for Electron IPC
-    # Security: Token is printed to stdout for Electron to capture via IPC pipe
-    # This is intentional - Electron's python-bridge reads this directly.
-    # The token should NOT be logged to files or other outputs.
+    # Generate a secure shutdown token for Electron IPC (stdout IPC design decision)
+    #
+    # Security context: The token is printed to stdout, which is INTENTIONAL and SAFE
+    # because stdout is a pipe connected exclusively to the parent Electron process:
+    #
+    # 1. IPC mechanism: Electron spawns this Python process and captures its stdout
+    #    via child_process.spawn(). The stdout stream is a direct pipe to Electron's
+    #    python-bridge.ts, not a file or terminal visible to other processes.
+    #
+    # 2. No file logging: This token is deliberately NOT logged via the logger module.
+    #    The logger writes to /tmp/inspirehub-price-list.log, but the READY message
+    #    with the token goes only to stdout (the Electron IPC pipe).
+    #
+    # 3. Shutdown protection: The token authenticates /api/shutdown requests, ensuring
+    #    only the parent Electron process (which captured the token) can shut down
+    #    this backend. Combined with localhost-only binding, this prevents any other
+    #    process from terminating the backend.
+    #
+    # 4. Token rotation: A new token is generated on each backend startup, so even if
+    #    a token were somehow leaked, it's only valid for the current session.
     shutdown_token = secrets.token_urlsafe(32)
 
     server_instance = server  # Store reference for shutdown endpoint

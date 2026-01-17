@@ -1,15 +1,22 @@
 """FastAPI application for Equipment module v2."""
 
 import argparse
+import asyncio
 import logging
 import secrets
+import signal
 import sys
+import time
+from collections import defaultdict
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import Lock
 
-from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi import FastAPI, HTTPException, Depends, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 from sqlalchemy import func, and_, or_
 from sqlalchemy.orm import Session, joinedload
 import uvicorn
@@ -33,8 +40,79 @@ from schemas import (
 )
 
 
+# Configuration
+MAX_REQUEST_BODY_SIZE = 10 * 1024 * 1024  # 10MB limit for request bodies
+RATE_LIMIT_REQUESTS = 10  # Maximum requests per second per endpoint
+RATE_LIMIT_WINDOW = 1.0  # Time window in seconds
+
 # Shutdown token for graceful shutdown
 shutdown_token: str | None = None
+# Event loop reference for graceful shutdown
+main_event_loop: asyncio.AbstractEventLoop | None = None
+
+
+class RateLimiter:
+    """
+    Simple token bucket rate limiter for API endpoints.
+
+    Tracks request counts per endpoint within a sliding time window.
+    Thread-safe using a lock for concurrent access.
+    """
+
+    def __init__(self, max_requests: int = RATE_LIMIT_REQUESTS, window_seconds: float = RATE_LIMIT_WINDOW):
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self.requests: dict[str, list[float]] = defaultdict(list)
+        self.lock = Lock()
+
+    def is_allowed(self, endpoint: str) -> bool:
+        """
+        Check if a request to the given endpoint is allowed.
+
+        Returns True if the request is within rate limits, False otherwise.
+        """
+        now = time.time()
+        cutoff = now - self.window_seconds
+
+        with self.lock:
+            # Remove expired timestamps
+            self.requests[endpoint] = [t for t in self.requests[endpoint] if t > cutoff]
+
+            # Check if under limit
+            if len(self.requests[endpoint]) < self.max_requests:
+                self.requests[endpoint].append(now)
+                return True
+            return False
+
+
+# Global rate limiter instance
+rate_limiter = RateLimiter()
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Middleware to enforce rate limiting on all endpoints."""
+
+    async def dispatch(self, request: Request, call_next):
+        endpoint = request.url.path
+        if not rate_limiter.is_allowed(endpoint):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Rate limit exceeded. Please try again later."}
+            )
+        return await call_next(request)
+
+
+class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
+    """Middleware to enforce request body size limits."""
+
+    async def dispatch(self, request: Request, call_next):
+        content_length = request.headers.get("content-length")
+        if content_length and int(content_length) > MAX_REQUEST_BODY_SIZE:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": f"Request body too large. Maximum size is {MAX_REQUEST_BODY_SIZE // (1024 * 1024)}MB"}
+            )
+        return await call_next(request)
 
 
 @asynccontextmanager
@@ -55,13 +133,19 @@ app = FastAPI(
 )
 
 # CORS middleware for Electron renderer
+# Security: Restrict origins to localhost and file:// for Electron
+# Using allow_origin_regex to match localhost ports and file:// protocol
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"^(http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?|file://)$",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
+
+# Add rate limiting and request size limit middleware
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(RequestSizeLimitMiddleware)
 
 
 # ============================================================
@@ -75,13 +159,23 @@ def health_check():
 
 
 @app.post("/api/shutdown")
-def shutdown(token: str):
+async def shutdown(token: str):
     """Graceful shutdown endpoint (requires valid token)."""
-    if token != shutdown_token:
+    # Security: Use constant-time comparison to prevent timing attacks
+    # Also ensure shutdown_token is set before comparing
+    if not shutdown_token or not token or not secrets.compare_digest(token, shutdown_token):
         raise HTTPException(status_code=403, detail="Invalid shutdown token")
-    # Signal shutdown
-    import os
-    os._exit(0)
+
+    # Schedule graceful shutdown after response is sent
+    async def delayed_shutdown():
+        await asyncio.sleep(0.1)  # Brief delay to allow response to complete
+        if main_event_loop:
+            main_event_loop.call_soon_threadsafe(
+                lambda: signal.raise_signal(signal.SIGTERM)
+            )
+
+    asyncio.create_task(delayed_shutdown())
+    return {"message": "Server shutting down"}
 
 
 # ============================================================
@@ -776,7 +870,7 @@ def check_availability(
 
 def main():
     """Main entry point for the equipment API server."""
-    global shutdown_token
+    global shutdown_token, main_event_loop
 
     parser = argparse.ArgumentParser(description="Equipment API Server v2")
     parser.add_argument("--port", type=int, default=8090, help="Port to run on")
@@ -794,13 +888,22 @@ def main():
     print(f"READY:{args.port}:{shutdown_token}", flush=True)
     logger.info(f"Equipment API starting on {args.host}:{args.port}")
 
-    # Run server with logging
-    uvicorn.run(
+    # Store event loop reference for graceful shutdown
+    main_event_loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(main_event_loop)
+
+    # Configure uvicorn with graceful shutdown support
+    config = uvicorn.Config(
         app,
         host=args.host,
         port=args.port,
-        log_level="info"
+        log_level="info",
+        loop="asyncio"
     )
+    server = uvicorn.Server(config)
+
+    # Run server (handles SIGTERM gracefully)
+    main_event_loop.run_until_complete(server.serve())
 
 
 if __name__ == "__main__":

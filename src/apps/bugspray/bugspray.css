@@ -341,9 +341,12 @@ body {
 .modal-footer {
     padding: 16px 24px;
     border-top: 1px solid #e2e8f0;
-    display: flex;
     gap: 12px;
     justify-content: flex-end;
+}
+
+.modal-footer-visible {
+    display: flex;
 }
 
 /* Detail Sections */
@@ -543,6 +546,11 @@ body {
 .user-info-panel p {
     font-size: 14px;
     color: #3730a3;
+}
+
+/* Hidden by default - for elements shown conditionally via JS */
+.hidden {
+    display: none !important;
 }
 
 /* Prompt Modal */

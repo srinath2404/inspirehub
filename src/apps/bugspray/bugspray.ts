@@ -4,6 +4,14 @@
  *
  * - Dev Mode: Full triage capabilities via bd CLI
  * - User Mode: Read-only view of submitted reports (in packaged app)
+ *
+ * Security Review (XSS Prevention):
+ * All user-controlled content is escaped via escapeHtml() before innerHTML assignment:
+ * - report.id, report.title, report.status, report.labels
+ * - detail.description, detail.status, detail.labels
+ * - error.message strings
+ * - Attachment content (logs, system-info) via escapeHtml()
+ * - Screenshot data URLs are validated to start with 'data:image/' or 'file://'
  */
 
 // IIFE to avoid global scope collisions with other apps
@@ -278,7 +286,7 @@ async function loadReports(): Promise<void> {
                     </svg>
                 </div>
                 <h3>Failed to load reports</h3>
-                <p>${error instanceof Error ? error.message : 'Unknown error'}</p>
+                <p>${escapeHtml(error instanceof Error ? error.message : 'Unknown error')}</p>
             </div>
         `;
     }
@@ -317,16 +325,16 @@ function renderReports(): void {
     }
 
     reportsList.innerHTML = filtered.map(report => `
-        <div class="report-card" data-id="${report.id}">
+        <div class="report-card" data-id="${escapeHtml(report.id)}">
             <div class="report-card-header">
                 <h3>${escapeHtml(report.title)}</h3>
-                <span class="report-id">${report.id}</span>
+                <span class="report-id">${escapeHtml(report.id)}</span>
             </div>
             <div class="report-card-meta">
-                <span class="status-badge ${report.status}">${report.status.replace('_', ' ')}</span>
+                <span class="status-badge ${escapeHtml(report.status)}">${escapeHtml(report.status).replace('_', ' ')}</span>
                 <span class="priority-badge p${report.priority}">P${report.priority}</span>
                 ${report.labels.map(label => `
-                    <span class="label-badge ${label}">${label}</span>
+                    <span class="label-badge ${escapeHtml(label)}">${escapeHtml(label)}</span>
                 `).join('')}
                 ${report.voteCount ? `
                     <span class="vote-count">
@@ -371,10 +379,10 @@ async function openReportDetail(id: string): Promise<void> {
         // Build modal content
         let content = `
             <div class="report-card-meta" style="margin-bottom: 16px;">
-                <span class="status-badge ${detail.status}">${detail.status.replace('_', ' ')}</span>
+                <span class="status-badge ${escapeHtml(detail.status)}">${escapeHtml(detail.status).replace('_', ' ')}</span>
                 <span class="priority-badge p${detail.priority}">P${detail.priority}</span>
                 ${detail.labels.map(label => `
-                    <span class="label-badge ${label}">${label}</span>
+                    <span class="label-badge ${escapeHtml(label)}">${escapeHtml(label)}</span>
                 `).join('')}
             </div>
         `;
@@ -469,7 +477,7 @@ async function openReportDetail(id: string): Promise<void> {
 
     } catch (error) {
         console.error('Failed to load report detail:', error);
-        modalBody.innerHTML = `<p>Error loading details: ${error instanceof Error ? error.message : 'Unknown error'}</p>`;
+        modalBody.innerHTML = `<p>Error loading details: ${escapeHtml(error instanceof Error ? error.message : 'Unknown error')}</p>`;
     }
 }
 
@@ -490,12 +498,20 @@ async function loadAttachment(id: string, type: 'logs' | 'screenshot' | 'system-
         }
 
         if (type === 'screenshot') {
-            container.innerHTML = `<img src="${content}" class="screenshot" alt="Screenshot" />`;
+            // Security: Validate that content is a safe data URL or file path before use in img src
+            // Only allow data: URLs with image/* MIME types or file:// URLs for screenshots
+            const isValidDataUrl = content.startsWith('data:image/');
+            const isValidFilePath = content.startsWith('file://');
+            if (isValidDataUrl || isValidFilePath) {
+                container.innerHTML = `<img src="${content}" class="screenshot" alt="Screenshot" />`;
+            } else {
+                container.innerHTML = '<p>Invalid screenshot format</p>';
+            }
         } else {
             container.innerHTML = `<div class="content ${type === 'logs' ? 'logs' : ''}">${escapeHtml(content)}</div>`;
         }
     } catch (error) {
-        container.innerHTML = `<p>Error loading attachment: ${error instanceof Error ? error.message : 'Unknown error'}</p>`;
+        container.innerHTML = `<p>Error loading attachment: ${escapeHtml(error instanceof Error ? error.message : 'Unknown error')}</p>`;
     }
 }
 
