@@ -426,10 +426,14 @@ class APIHandler(BaseHTTPRequestHandler):
                 # Other I/O errors (disk full, network issues, etc.)
                 logger.error(f"I/O error loading PDF - OSError: {e}")
                 self.send_json({'success': False, 'error': 'I/O error while loading PDF'}, 500)
-            except Exception as e:
-                # Catch-all for unexpected errors (KeyError, AttributeError, etc.)
-                logger.error(f"Unexpected error loading PDF - {type(e).__name__}: {e}")
-                self.send_json({'success': False, 'error': 'An unexpected error occurred while loading the PDF'}, 500)
+            except (KeyError, IndexError) as e:
+                # Malformed PDF structure (missing expected fields/elements)
+                logger.error(f"Malformed PDF structure - {type(e).__name__}: {e}")
+                self.send_json({'success': False, 'error': 'PDF has unexpected structure'}, 400)
+            except RuntimeError as e:
+                # Internal PyMuPDF errors
+                logger.error(f"PDF processing error - RuntimeError: {e}")
+                self.send_json({'success': False, 'error': 'PDF processing error'}, 500)
 
         elif self.path == '/api/export':
             try:
@@ -565,10 +569,14 @@ class APIHandler(BaseHTTPRequestHandler):
                 # Other I/O errors (disk full, network issues, etc.)
                 logger.error(f"I/O error during export - OSError: {e}")
                 self.send_json({'success': False, 'error': 'I/O error during export'}, 500)
-            except Exception as e:
-                # Catch-all for unexpected errors
-                logger.error(f"Unexpected error during export - {type(e).__name__}: {e}")
-                self.send_json({'success': False, 'error': 'An unexpected error occurred during export'}, 500)
+            except (KeyError, IndexError) as e:
+                # Malformed PDF structure or data (missing expected fields/elements)
+                logger.error(f"Malformed data structure - {type(e).__name__}: {e}")
+                self.send_json({'success': False, 'error': 'Unexpected data structure error'}, 400)
+            except RuntimeError as e:
+                # Internal PyMuPDF errors
+                logger.error(f"PDF processing error - RuntimeError: {e}")
+                self.send_json({'success': False, 'error': 'PDF processing error'}, 500)
 
         elif self.path == '/api/log':
             # Log endpoint for UI events (used by bug reports)
