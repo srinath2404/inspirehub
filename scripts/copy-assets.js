@@ -12,9 +12,10 @@ const projectRoot = path.join(__dirname, '..');
 // These are non-module assets that need explicit paths
 const staticAssets = [
     // Shell (includes Bug Spray modal - shared component)
-    ['src/shell', 'dist/shell', ['index.html', 'shell.css', 'bug-report-modal.css']],
+    // Note: dest is dist/src/shell to match TypeScript output (rootDirs config)
+    ['src/shell', 'dist/src/shell', ['index.html', 'shell.css', 'bug-report-modal.css']],
     // Bug Spray app (still in src/apps/)
-    ['src/apps/bugspray', 'dist/apps/bugspray', ['index.html', 'bugspray.css']]
+    ['src/apps/bugspray', 'dist/src/apps/bugspray', ['index.html', 'bugspray.css']]
 ];
 
 /**
@@ -107,5 +108,19 @@ for (const [srcDir, destDir, files] of staticAssets) {
 
 // Copy module assets dynamically
 copyModuleAssets();
+
+// Copy shared JS to modules directory (modules reference ../../shared/)
+const sharedSrcDir = path.join(projectRoot, 'dist/src/shared');
+const sharedDestDir = path.join(projectRoot, 'dist/modules/shared');
+if (fs.existsSync(sharedSrcDir)) {
+    fs.mkdirSync(sharedDestDir, { recursive: true });
+    const sharedFiles = fs.readdirSync(sharedSrcDir).filter(f => f.endsWith('.js'));
+    for (const file of sharedFiles) {
+        const src = path.join(sharedSrcDir, file);
+        const dest = path.join(sharedDestDir, file);
+        fs.copyFileSync(src, dest);
+        console.log(`Copied ${src} -> ${dest}`);
+    }
+}
 
 console.log('Asset copy complete');

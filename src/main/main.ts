@@ -77,9 +77,8 @@ function createWindow(): void {
     });
 
     // Load the shell (which contains navigation and embeds apps)
-    // Both dev and prod load from dist/shell/ (compiled output)
-    // __dirname is dist/src/main/, go up 2 levels to dist/
-    const shellPath = path.join(__dirname, '../../shell/index.html');
+    // __dirname is dist/src/main/, shell is at dist/src/shell/
+    const shellPath = path.join(__dirname, '../shell/index.html');
     mainWindow.loadFile(shellPath);
 
     // Open DevTools only in development (use app.isPackaged for reliable check)
