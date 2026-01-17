@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src http://localhost:8090 http://localhost:8091 http://localhost:8092 http://localhost:8093 http://localhost:8094 http://localhost:8095 http://localhost:8096 http://localhost:8097 http://localhost:8098 http://localhost:8099">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src http://localhost:8090 http://localhost:8091 http://localhost:8092 http://localhost:8093 http://localhost:8094 http://localhost:8095 http://localhost:8096 http://localhost:8097 http://localhost:8098 http://localhost:8099">
     <title>Equipment Catalog</title>
     <link rel="stylesheet" href="equipment.css">
 </head>
@@ -27,13 +27,13 @@
             <button class="nav-tab nav-tab-hotel" data-view="my-requests" id="myRequestsTab">My Requests</button>
             <button class="nav-tab nav-tab-hotel" data-view="transfers" id="transfersTab">
                 Transfer Requests
-                <span class="tab-badge" id="transfersBadge" style="display: none;">0</span>
+                <span class="tab-badge hidden" id="transfersBadge">0</span>
             </button>
             <!-- Warehouse-only tabs -->
-            <button class="nav-tab nav-tab-admin" data-view="inventory" id="inventoryTab" style="display: none;">Inventory Management</button>
-            <button class="nav-tab nav-tab-admin" data-view="approvals" id="approvalsTab" style="display: none;">
+            <button class="nav-tab nav-tab-admin hidden" data-view="inventory" id="inventoryTab">Inventory Management</button>
+            <button class="nav-tab nav-tab-admin hidden" data-view="approvals" id="approvalsTab">
                 Approval Queue
-                <span class="tab-badge" id="approvalsBadge" style="display: none;">0</span>
+                <span class="tab-badge hidden" id="approvalsBadge">0</span>
             </button>
         </div>
 
@@ -60,7 +60,7 @@
             </div>
 
             <!-- Empty State -->
-            <div class="empty-state" id="emptyState" style="display: none;">
+            <div class="empty-state hidden" id="emptyState">
                 <div class="empty-icon">📦</div>
                 <p>No equipment found</p>
             </div>
@@ -94,7 +94,7 @@
             </div>
 
             <!-- Empty Requests State -->
-            <div class="empty-state" id="requestsEmptyState" style="display: none;">
+            <div class="empty-state hidden" id="requestsEmptyState">
                 <div class="empty-icon">📋</div>
                 <p>No requests found</p>
                 <button class="btn btn-primary" id="newRequestFromEmpty">Browse Equipment</button>
@@ -127,7 +127,7 @@
             </div>
 
             <!-- Empty Transfers State -->
-            <div class="empty-state" id="transfersEmptyState" style="display: none;">
+            <div class="empty-state hidden" id="transfersEmptyState">
                 <div class="empty-icon">🔄</div>
                 <p>No transfer requests</p>
                 <p class="empty-subtext">When other locations request equipment from your inventory, they'll appear here.</p>
@@ -169,7 +169,7 @@
             </div>
 
             <!-- Empty Approvals State -->
-            <div class="empty-state" id="approvalsEmptyState" style="display: none;">
+            <div class="empty-state hidden" id="approvalsEmptyState">
                 <div class="empty-icon">✅</div>
                 <p>No pending requests</p>
             </div>
@@ -255,7 +255,7 @@
                         <!-- Primary equipment item shown here -->
                     </div>
 
-                    <div class="parts-section" id="partsSection" style="display: none;">
+                    <div class="parts-section hidden" id="partsSection">
                         <h4>Included Parts</h4>
                         <div class="parts-checklist" id="partsChecklist">
                             <!-- Parts checkboxes populated by JS -->
@@ -307,7 +307,7 @@
             </div>
 
             <div class="modal-footer wizard-footer">
-                <button class="btn btn-secondary" id="wizardBackBtn" style="display: none;">Back</button>
+                <button class="btn btn-secondary hidden" id="wizardBackBtn">Back</button>
                 <div class="footer-spacer"></div>
                 <button class="btn btn-secondary" id="wizardCancelBtn">Cancel</button>
                 <button class="btn btn-primary" id="wizardNextBtn">Next</button>
