@@ -322,6 +322,40 @@ async function fetchAvailability(typeId: number): Promise<AvailabilityResponse[]
     return response.json();
 }
 
+// Batch async operations to avoid rate limiting (8 concurrent, 150ms between batches)
+async function batchedFetch<T, R>(
+    items: T[],
+    fetchFn: (item: T) => Promise<R>,
+    batchSize: number = 8,
+    delayMs: number = 150
+): Promise<Map<T, R | null>> {
+    const results = new Map<T, R | null>();
+
+    for (let i = 0; i < items.length; i += batchSize) {
+        const batch = items.slice(i, i + batchSize);
+        const batchResults = await Promise.all(
+            batch.map(async (item) => {
+                try {
+                    return { item, result: await fetchFn(item) };
+                } catch {
+                    return { item, result: null };
+                }
+            })
+        );
+
+        for (const { item, result } of batchResults) {
+            results.set(item, result);
+        }
+
+        // Delay before next batch (skip delay after last batch)
+        if (i + batchSize < items.length) {
+            await new Promise(resolve => setTimeout(resolve, delayMs));
+        }
+    }
+
+    return results;
+}
+
 async function fetchLocations(): Promise<Location[]> {
     const response = await fetch(getBackendUrl() + '/api/locations');
     if (!response.ok) {
@@ -1936,18 +1970,18 @@ async function loadData(): Promise<void> {
         equipmentTypes = await fetchEquipmentTypes();
         populateCategoryFilter();
 
-        // Fetch availability for all types in parallel
-        const availabilityPromises = equipmentTypes.map(async (type) => {
-            try {
-                const avail = await fetchAvailability(type.id);
-                availabilityByType.set(type.id, avail);
-            } catch (error) {
-                console.warn(`Failed to fetch availability for type ${type.id}:`, error);
-                availabilityByType.set(type.id, []);
-            }
-        });
+        // Fetch availability in batches to avoid rate limiting (10 req/sec limit)
+        const typeIds = equipmentTypes.map(t => t.id);
+        const availResults = await batchedFetch(
+            typeIds,
+            (id) => fetchAvailability(id),
+            8,   // 8 concurrent requests per batch
+            1000 // 1 second delay to let rate limit window reset
+        );
 
-        await Promise.all(availabilityPromises);
+        for (const [typeId, avail] of availResults) {
+            availabilityByType.set(typeId, avail ?? []);
+        }
 
         loadingState.style.display = 'none';
         renderCatalog();
