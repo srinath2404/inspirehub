@@ -2,7 +2,7 @@
   "name": "inspirehub",
   "version": "0.2.0",
   "description": "Inspire Solutions hub - price lists, equipment, and more",
-  "main": "dist/main/main.js",
+  "main": "dist/src/main/main.js",
   "scripts": {
     "compile": "tsc && node scripts/copy-assets.js",
     "compile:watch": "tsc --watch",

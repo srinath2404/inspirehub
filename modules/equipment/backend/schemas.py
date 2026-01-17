@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from pydantic import BaseModel, Field
-from .models import ItemCondition, LocationType, RequestStatus
+from models import ItemCondition, LocationType, RequestStatus
 
 
 # ============================================================

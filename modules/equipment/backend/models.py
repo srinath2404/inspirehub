@@ -14,7 +14,7 @@ from sqlalchemy import (
     Integer, String, Text, Date, DateTime, Boolean, ForeignKey, Table, Column
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from .database import Base
+from database import Base
 
 
 def utc_now() -> datetime:

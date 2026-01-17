@@ -90,7 +90,8 @@ function getPythonPath(): PythonPathInfo {
 
     if (isDev) {
         // Development: use project's virtual environment
-        const projectRoot = path.join(__dirname, '../..');
+        // __dirname is dist/src/main/, so go up 3 levels to project root
+        const projectRoot = path.join(__dirname, '../../..');
         const venvPython = process.platform === 'win32'
             ? path.join(projectRoot, '.venv', 'Scripts', 'python.exe')
             : path.join(projectRoot, '.venv', 'bin', 'python');
@@ -244,6 +245,16 @@ function createSanitizedEnv(): NodeJS.ProcessEnv {
         if (process.env[varName] !== undefined) {
             sanitizedEnv[varName] = process.env[varName];
         }
+    }
+
+    // Add python/ directory to PYTHONPATH for shared modules
+    if (process.env.NODE_ENV === 'development') {
+        const projectRoot = path.join(__dirname, '../../..');
+        const pythonDir = path.join(projectRoot, 'python');
+        const currentPythonPath = sanitizedEnv.PYTHONPATH || '';
+        sanitizedEnv.PYTHONPATH = currentPythonPath
+            ? `${pythonDir}:${currentPythonPath}`
+            : pythonDir;
     }
 
     return sanitizedEnv;
@@ -513,7 +524,8 @@ function getEquipmentPath(): PythonPathInfo {
     const isDev = process.env.NODE_ENV === 'development';
 
     if (isDev) {
-        const projectRoot = path.join(__dirname, '../..');
+        // __dirname is dist/src/main/, so go up 3 levels to project root
+        const projectRoot = path.join(__dirname, '../../..');
         const venvPython = process.platform === 'win32'
             ? path.join(projectRoot, '.venv', 'Scripts', 'python.exe')
             : path.join(projectRoot, '.venv', 'bin', 'python');
@@ -596,8 +608,9 @@ async function startEquipmentBackend(): Promise<number> {
         const sanitizedEnv = createSanitizedEnv();
 
         // For module execution, set working directory to modules/equipment/backend/
+        // __dirname is dist/src/main/, so go up 3 levels to project root
         const cwd = process.env.NODE_ENV === 'development'
-            ? path.join(__dirname, '../../modules/equipment/backend')
+            ? path.join(__dirname, '../../../modules/equipment/backend')
             : undefined;
 
         equipmentProcess = spawn(executable, fullArgs, {
