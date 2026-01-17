@@ -553,8 +553,9 @@ export class BackendManager {
           }
         }
 
-        // Log other stdout lines
-        log(`[${moduleId} stdout] ${output}`);
+        // Log other stdout lines, but redact any READY signals to avoid leaking shutdown tokens
+        const redactedOutput = output.replace(/^READY:\d+:[A-Za-z0-9_-]+$/gm, "READY:[REDACTED]");
+        log(`[${moduleId} stdout] ${redactedOutput}`);
       });
 
       childProcess.stderr?.on("data", (data: Buffer) => {
