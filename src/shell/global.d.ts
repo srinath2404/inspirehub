@@ -9,6 +9,9 @@ interface Window {
         getBackendStatus(): Promise<string>;
         getEquipmentPort(): Promise<number | null>;
         getEquipmentStatus(): Promise<string>;
+        getModules(): Promise<Array<{ id: string; name: string; icon: string; path: string }>>;
+        setActiveModule(moduleId: string | null): void;
+        onMenuAction(callback: (data: { moduleId: string; action: string }) => void): () => void;
         getBranchId(): Promise<string | null>;
         setBranchId(branchId: string): Promise<{ success: boolean; error?: string }>;
         openFileDialog(): Promise<string | null>;

@@ -59,6 +59,43 @@ function initShellBridge(): void {
     console.log('Shell API bridge initialized');
 }
 
+/**
+ * Set up listener for menu actions from the main process.
+ * Forwards menu actions to the active module's iframe.
+ */
+function setupMenuActionListener(): void {
+    if (!window.api?.onMenuAction) {
+        console.warn('Menu action listener not available');
+        return;
+    }
+
+    window.api.onMenuAction((data: { moduleId: string; action: string }) => {
+        const { moduleId, action } = data;
+        console.log(`Menu action received: ${moduleId}/${action}`);
+
+        // Only forward to the active module
+        if (moduleId !== currentApp) {
+            console.warn(`Menu action for ${moduleId} but current app is ${currentApp}`);
+            return;
+        }
+
+        const appFrame = document.getElementById('app-frame') as HTMLIFrameElement;
+        if (!appFrame?.contentWindow) {
+            console.error('App frame not available');
+            return;
+        }
+
+        // Forward menu action to iframe
+        appFrame.contentWindow.postMessage({
+            type: 'menu-action',
+            moduleId,
+            action
+        }, '*');
+    });
+
+    console.log('Menu action listener initialized');
+}
+
 interface AppConfig {
     id: string;
     name: string;
@@ -345,6 +382,9 @@ async function initShell(): Promise<void> {
     // Initialize API bridge for iframe communication
     initShellBridge();
 
+    // Set up menu action listener to forward menu actions to active module
+    setupMenuActionListener();
+
     // Set up error capture
     setupErrorCapture();
 
@@ -400,6 +440,11 @@ function navigateToApp(appId: string): void {
     // Load app in iframe
     appFrame.src = app.path;
     currentApp = appId;
+
+    // Notify main process of active module change (updates menu)
+    if (window.api?.setActiveModule) {
+        window.api.setActiveModule(appId);
+    }
 
     console.log(`Navigated to app: ${appId}`);
 }

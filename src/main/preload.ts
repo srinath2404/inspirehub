@@ -52,6 +52,29 @@ contextBridge.exposeInMainWorld('api', {
     // Module registry
     getModules: (): Promise<Array<{ id: string; name: string; icon: string; path: string }>> => safeInvoke('get-modules'),
 
+    // Active module tracking (updates menu)
+    setActiveModule: (moduleId: string | null): void => {
+        ipcRenderer.send('set-active-module', moduleId);
+    },
+
+    // Menu action listener (from dynamic menu)
+    onMenuAction: (() => {
+        let currentHandler: ((event: IpcRendererEvent, data: { moduleId: string; action: string }) => void) | null = null;
+        return (callback: (data: { moduleId: string; action: string }) => void): UnsubscribeFunction => {
+            if (currentHandler) {
+                ipcRenderer.removeListener('menu-action', currentHandler);
+            }
+            currentHandler = (event: IpcRendererEvent, data: { moduleId: string; action: string }) => callback(data);
+            ipcRenderer.on('menu-action', currentHandler);
+            return () => {
+                if (currentHandler) {
+                    ipcRenderer.removeListener('menu-action', currentHandler);
+                    currentHandler = null;
+                }
+            };
+        };
+    })(),
+
     // Branch ID (configuration)
     getBranchId: (): Promise<string | null> => safeInvoke('get-branch-id'),
     setBranchId: (branchId: string): Promise<{ success: boolean; error?: string }> => safeInvoke('set-branch-id', branchId),
