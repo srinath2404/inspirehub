@@ -1,0 +1,59 @@
+---
+description: "Start app in dev mode with live log monitoring"
+allowed-tools: ["Bash", "Read"]
+---
+
+# Dev
+
+Start the app and monitor logs. Always run these together.
+
+## Workflow
+
+### 1. Check if already running (GATE - do not proceed if running)
+
+```bash
+# Check for running processes
+pgrep -f "electron ." && echo "ELECTRON_RUNNING=true"
+pgrep -f "python.*backend.py" && echo "BACKEND_RUNNING=true"
+pgrep -f "python.*api.py" && echo "API_RUNNING=true"
+```
+
+**If ANY process is running:**
+- Report: "App is already running. Use `pkill -f 'electron .'` to stop it first."
+- **STOP HERE. Do not start another instance.**
+
+**Only proceed to step 2 if NO processes are running.**
+
+### 2. Prerequisites
+
+```bash
+# Check Docker
+docker ps | grep inspirehub-db || docker compose up -d
+
+# Wait for DB
+sleep 3
+```
+
+### 3. Start app with log capture
+
+Run in background and immediately tail the output:
+
+```bash
+npm run dev 2>&1 | tee /tmp/inspirehub-dev.log &
+```
+
+### 4. Monitor startup
+
+Watch for:
+- "READY signal received" - backends started
+- "ERROR" or "Exception" - problems
+- "Application startup complete" - equipment backend ready
+
+Report status after 10 seconds:
+- Which backends are up
+- Any errors encountered
+- Health check results from /api/health endpoints
+
+### 5. Keep monitoring
+
+Continue tailing logs and report any errors that appear.
