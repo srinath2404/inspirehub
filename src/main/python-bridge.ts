@@ -65,7 +65,10 @@ function clearLogOnStartup(): void {
 function log(msg: string): void {
     const timestamp = new Date().toISOString();
     const line = `${timestamp} - ${msg}\n`;
-    console.log(msg);
+    // Only output to console in development, not in production
+    if (!app.isPackaged) {
+        console.log(msg);
+    }
     try {
         rotateLogIfNeeded();
         fs.appendFileSync(logFile, line);
