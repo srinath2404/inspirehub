@@ -36,24 +36,40 @@ sleep 3
 
 ### 3. Start app with log capture
 
-Run in background and immediately tail the output:
-
 ```bash
 npm run dev 2>&1 | tee /tmp/inspirehub-dev.log &
 ```
 
-### 4. Monitor startup
+### 4. REQUIRED: Monitor startup (do not skip)
 
-Watch for:
-- "READY signal received" - backends started
-- "ERROR" or "Exception" - problems
-- "Application startup complete" - equipment backend ready
+**Immediately after starting, tail the log file in background:**
 
-Report status after 10 seconds:
-- Which backends are up
+```bash
+tail -f /tmp/inspirehub-dev.log &
+```
+
+**Wait 10 seconds, then read logs and report:**
+
+```bash
+sleep 10 && cat /tmp/inspirehub-dev.log
+```
+
+**Check for:**
+- `READY signal received` - backends started
+- `ERROR` or `Exception` - problems
+- `Application startup complete` - equipment backend ready
+
+**Report to user:**
+- Which backends are up (price-list port, equipment port)
 - Any errors encountered
-- Health check results from /api/health endpoints
+- 429 rate limit errors (frontend issue, not blocking)
 
-### 5. Keep monitoring
+### 5. REQUIRED: Continue monitoring
 
-Continue tailing logs and report any errors that appear.
+**After initial report, keep reading logs every 30 seconds:**
+
+```bash
+tail -50 /tmp/inspirehub-dev.log
+```
+
+Report any new errors. Do not stop monitoring unless user says to stop or closes the app.
