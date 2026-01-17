@@ -1,0 +1,30 @@
+{
+  "id": "price-list",
+  "name": "Price List Editor",
+  "version": "1.0.0",
+  "icon": "📋",
+  "ui": {
+    "entry": "ui/index.html"
+  },
+  "backend": {
+    "type": "python",
+    "entry": "backend/backend.py",
+    "portRange": [8080, 8089]
+  },
+  "contributions": {
+    "menus": [
+      {
+        "location": "file",
+        "label": "Open PDF...",
+        "accelerator": "CmdOrCtrl+O",
+        "action": "open-pdf"
+      },
+      {
+        "location": "file",
+        "label": "Export PDF...",
+        "accelerator": "CmdOrCtrl+E",
+        "action": "export-pdf"
+      }
+    ]
+  }
+}
