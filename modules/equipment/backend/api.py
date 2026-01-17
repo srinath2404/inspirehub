@@ -18,12 +18,12 @@ import uvicorn
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from shared.logging import setup_logging as shared_setup_logging, get_logger
 
-from .database import get_db, engine, Base
-from .models import (
+from database import get_db, engine, Base
+from models import (
     Location, EquipmentType, EquipmentItem, Request, RequestLine,
     equipment_type_parts, RequestStatus, ItemCondition, LocationType
 )
-from .schemas import (
+from schemas import (
     LocationCreate, LocationUpdate, LocationResponse,
     EquipmentTypeCreate, EquipmentTypeUpdate, EquipmentTypeResponse,
     EquipmentTypeWithParts, PartAssignment, PartInfo,

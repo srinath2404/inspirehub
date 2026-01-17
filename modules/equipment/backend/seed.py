@@ -12,8 +12,8 @@ from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
-from .database import SessionLocal, engine, Base
-from .models import (
+from database import SessionLocal, engine, Base
+from models import (
     Location, EquipmentType, EquipmentItem, Request, RequestLine,
     equipment_type_parts, ItemCondition, LocationType, RequestStatus
 )
