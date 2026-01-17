@@ -64,12 +64,27 @@ sleep 10 && cat /tmp/inspirehub-dev.log
 - Any errors encountered
 - 429 rate limit errors (frontend issue, not blocking)
 
-### 5. REQUIRED: Continue monitoring
+### 5. REQUIRED: Read renderer console log
 
-**After initial report, keep reading logs every 30 seconds:**
+**The Electron console log is separate from stdout. ALWAYS read it:**
 
 ```bash
+# Console log location (JSON format)
+grep -E '"level":"(ERROR|WARN)"' "$HOME/Library/Application Support/inspirehub/logs/app-$(date +%Y-%m-%d).log" | tail -30
+```
+
+Report any ERROR or WARN level messages.
+
+### 6. REQUIRED: Continue monitoring
+
+**After initial report, keep reading BOTH logs every 30 seconds:**
+
+```bash
+# Backend stdout
 tail -50 /tmp/inspirehub-dev.log
+
+# Renderer console (errors/warnings only)
+grep -E '"level":"(ERROR|WARN)"' "$HOME/Library/Application Support/inspirehub/logs/app-$(date +%Y-%m-%d).log" | tail -20
 ```
 
 Report any new errors. Do not stop monitoring unless user says to stop or closes the app.
