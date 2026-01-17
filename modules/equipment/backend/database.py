@@ -1,4 +1,10 @@
-"""Database connection and session management for Equipment module v2."""
+"""Database connection and session management for Equipment module v2.
+
+Security Note (2026-01-17): SQL injection audit completed. All database queries
+in this module use SQLAlchemy ORM with parameterized queries. No raw SQL string
+concatenation, f-strings, or .format() calls are used in query construction.
+Files reviewed: database.py, api.py, seed.py, models.py.
+"""
 
 import os
 from sqlalchemy import create_engine
