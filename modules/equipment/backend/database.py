@@ -11,6 +11,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
 # Database URL from environment variable or default to local Docker PostgreSQL
+#
+# IMPORTANT: The default value below is for LOCAL DEVELOPMENT ONLY.
+# - These credentials are intentionally simple for local Docker dev environments
+# - In production, ALWAYS set the DATABASE_URL environment variable
+# - Never commit production credentials to version control
+#
 DATABASE_URL = os.environ.get(
     "DATABASE_URL",
     "postgresql://inspirehub:inspirehub_dev@localhost:5432/inspirehub"
