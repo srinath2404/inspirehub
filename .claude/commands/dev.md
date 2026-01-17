@@ -12,14 +12,14 @@ Start the app and monitor logs. Always run these together.
 ### 1. Check if already running (GATE - do not proceed if running)
 
 ```bash
-# Check for running processes
-pgrep -f "electron ." && echo "ELECTRON_RUNNING=true"
-pgrep -f "python.*backend.py" && echo "BACKEND_RUNNING=true"
-pgrep -f "python.*api.py" && echo "API_RUNNING=true"
+# Check for running processes (case-insensitive, match actual paths)
+pgrep -if "Electron.*inspirehub" && echo "ELECTRON_RUNNING=true"
+pgrep -f "backend.py" && echo "BACKEND_RUNNING=true"
+pgrep -f "api.py" && echo "API_RUNNING=true"
 ```
 
 **If ANY process is running:**
-- Report: "App is already running. Use `pkill -f 'electron .'` to stop it first."
+- Report: "App is already running. Kill it first with: `pkill -9 -f 'Electron.*inspirehub'; pkill -9 -f 'backend.py'; pkill -9 -f 'api.py'`"
 - **STOP HERE. Do not start another instance.**
 
 **Only proceed to step 2 if NO processes are running.**
