@@ -3,9 +3,9 @@
 from datetime import date, timedelta
 
 import pytest
-from equipment.api import app
-from equipment.database import Base, get_db
-from equipment.models import (
+from api import app
+from database import Base, get_db
+from models import (
     EquipmentItem,
     EquipmentType,
     ItemCondition,
@@ -133,7 +133,7 @@ def equipment_type_with_parts(test_db, equipment_type):
     test_db.refresh(part_type)
 
     # Add as part to main equipment type
-    from equipment.models import equipment_type_parts
+    from models import equipment_type_parts
     test_db.execute(
         equipment_type_parts.insert().values(
             parent_type_id=equipment_type.id,

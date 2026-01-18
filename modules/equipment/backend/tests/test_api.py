@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from equipment.models import (
+from models import (
     EquipmentItem,
     EquipmentType,
     ItemCondition,

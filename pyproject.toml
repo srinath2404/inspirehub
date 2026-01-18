@@ -59,3 +59,8 @@ explicit_package_bases = true   # Handle non-standard package layouts
 exclude = [
     "alembic/",                 # Alembic migrations don't need type checking
 ]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+]
