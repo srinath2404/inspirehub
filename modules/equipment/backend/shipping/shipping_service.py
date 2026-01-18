@@ -129,6 +129,70 @@ class ShippingService:
             await self._ups_client.close()
 
     # =========================================================================
+    # Demo Mode (when UPS credentials not configured)
+    # =========================================================================
+
+    def _get_demo_quotes(self, needed_by: date, ship_date: date) -> list[ShippingQuote]:
+        """Return mock shipping quotes for demo/testing without UPS credentials."""
+        from datetime import timedelta
+
+        quotes = [
+            ShippingQuote(
+                service_code="03",
+                service_name="UPS Ground",
+                base_rate=Decimal("19.99"),
+                fuel_surcharge=Decimal("3.00"),
+                other_charges=Decimal("2.00"),
+                total_cost=Decimal("24.99"),
+                transit_days=5,
+                estimated_delivery=ship_date + timedelta(days=5),
+                guaranteed=False,
+                ship_by_date=self.calculate_ship_by_date(needed_by, 5),
+            ),
+            ShippingQuote(
+                service_code="02",
+                service_name="UPS 2nd Day Air",
+                base_rate=Decimal("39.99"),
+                fuel_surcharge=Decimal("6.00"),
+                other_charges=Decimal("4.00"),
+                total_cost=Decimal("49.99"),
+                transit_days=2,
+                estimated_delivery=ship_date + timedelta(days=2),
+                guaranteed=True,
+                ship_by_date=self.calculate_ship_by_date(needed_by, 2),
+            ),
+            ShippingQuote(
+                service_code="01",
+                service_name="UPS Next Day Air",
+                base_rate=Decimal("69.99"),
+                fuel_surcharge=Decimal("12.00"),
+                other_charges=Decimal("8.00"),
+                total_cost=Decimal("89.99"),
+                transit_days=1,
+                estimated_delivery=ship_date + timedelta(days=1),
+                guaranteed=True,
+                ship_by_date=self.calculate_ship_by_date(needed_by, 1),
+            ),
+        ]
+
+        # Mark recommendations based on deadline
+        meets_deadline = [q for q in quotes if q.estimated_delivery <= needed_by]
+        misses_deadline = [q for q in quotes if q.estimated_delivery > needed_by]
+
+        meets_deadline.sort(key=lambda q: q.total_cost)
+        misses_deadline.sort(key=lambda q: q.total_cost)
+
+        if meets_deadline:
+            meets_deadline[0].recommended = True
+            meets_deadline[0].recommendation_reason = "Meets deadline at lowest cost"
+
+        for quote in misses_deadline:
+            days_late = (quote.estimated_delivery - needed_by).days
+            quote.recommendation_reason = f"Arrives {days_late} days late"
+
+        return meets_deadline + misses_deadline
+
+    # =========================================================================
     # Ship-By Date Calculation
     # =========================================================================
 
@@ -284,6 +348,11 @@ class ShippingService:
             List of ShippingQuote with recommendations
         """
         ship_date = ship_date or date.today()
+
+        # Demo mode: return mock quotes when credentials not configured
+        if not self.is_configured:
+            return self._get_demo_quotes(needed_by, ship_date)
+
         ups_client = self._get_ups_client()
 
         try:

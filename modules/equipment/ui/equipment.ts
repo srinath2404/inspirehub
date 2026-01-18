@@ -156,19 +156,25 @@ interface RequestDetail extends RequestResponse {
 
 // Shipping interfaces
 interface ShippingQuote {
+    carrier: string;
     service_code: string;
     service_name: string;
-    total_charge: number;
-    currency: string;
-    estimated_delivery: string | null;
-    business_days_in_transit: number | null;
+    transit_days: number;
+    ship_by_date: string;
+    estimated_delivery: string;
     guaranteed: boolean;
+    base_rate: string;
+    fuel_surcharge: string;
+    other_charges: string;
+    total_cost: string;
+    recommended: boolean;
+    recommendation_reason: string | null;
 }
 
 interface ShippingQuotesResponse {
     request_id: number;
+    needed_by_date: string;
     quotes: ShippingQuote[];
-    recommended_service: string | null;
 }
 
 interface TrackingEvent {
@@ -302,6 +308,7 @@ const branchSetupOverlay = document.getElementById('branchSetupOverlay') as HTML
 const branchIdInput = document.getElementById('branchIdInput') as HTMLInputElement;
 const branchValidation = document.getElementById('branchValidation') as HTMLDivElement;
 const branchSubmitBtn = document.getElementById('branchSubmitBtn') as HTMLButtonElement;
+const switchBranchBtn = document.getElementById('switchBranchBtn') as HTMLButtonElement;
 
 // Approvals View Elements (Warehouse Only)
 const approvalsTab = document.getElementById('approvalsTab') as HTMLButtonElement;
@@ -471,7 +478,7 @@ async function denyRequest(requestId: number, reason: string): Promise<void> {
 }
 
 async function fetchShippingQuotes(requestId: number): Promise<ShippingQuotesResponse> {
-    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/shipping/quotes`);
+    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/shipping-quotes`);
     if (!response.ok) {
         const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
         throw new Error(error.detail || `Failed to fetch shipping quotes: ${response.status}`);
@@ -480,7 +487,7 @@ async function fetchShippingQuotes(requestId: number): Promise<ShippingQuotesRes
 }
 
 async function selectShipping(requestId: number, serviceCode: string): Promise<RequestResponse> {
-    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/shipping/select`, {
+    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/select-shipping`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ service_code: serviceCode })
@@ -493,7 +500,7 @@ async function selectShipping(requestId: number, serviceCode: string): Promise<R
 }
 
 async function fetchTracking(requestId: number): Promise<TrackingResponse> {
-    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/shipping/tracking`);
+    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/tracking`);
     if (!response.ok) {
         const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
         throw new Error(error.detail || `Failed to fetch tracking: ${response.status}`);
@@ -1464,7 +1471,8 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
         try {
             const quotesResponse = await fetchShippingQuotes(requestId);
             const quotes = quotesResponse.quotes;
-            const recommended = quotesResponse.recommended_service;
+            const recommendedQuote = quotes.find(q => q.recommended);
+            const recommended = recommendedQuote?.service_code || null;
 
             if (quotes.length === 0) {
                 container.innerHTML = '<div class="shipping-no-quotes">No shipping options available</div>';
@@ -1472,16 +1480,16 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
             }
 
             container.innerHTML = quotes.map(quote => `
-                <label class="shipping-quote-option ${quote.service_code === recommended ? 'recommended' : ''}" data-service-code="${quote.service_code}">
-                    <input type="radio" name="shipping-${requestId}" value="${quote.service_code}" ${quote.service_code === recommended ? 'checked' : ''}>
+                <label class="shipping-quote-option ${quote.recommended ? 'recommended' : ''}" data-service-code="${quote.service_code}">
+                    <input type="radio" name="shipping-${requestId}" value="${quote.service_code}" ${quote.recommended ? 'checked' : ''}>
                     <div class="shipping-quote-details">
                         <span class="shipping-quote-service">${escapeHtml(quote.service_name)}</span>
                         ${quote.guaranteed ? '<span class="shipping-quote-badge">Guaranteed</span>' : ''}
                     </div>
                     <div class="shipping-quote-meta">
-                        <span class="shipping-quote-cost">$${quote.total_charge.toFixed(2)}</span>
+                        <span class="shipping-quote-cost">$${parseFloat(quote.total_cost).toFixed(2)}</span>
                         ${quote.estimated_delivery ? `<span class="shipping-quote-delivery">Est. ${new Date(quote.estimated_delivery).toLocaleDateString()}</span>` : ''}
-                        ${quote.business_days_in_transit ? `<span class="shipping-quote-transit">${quote.business_days_in_transit} business day${quote.business_days_in_transit > 1 ? 's' : ''}</span>` : ''}
+                        ${quote.transit_days ? `<span class="shipping-quote-transit">${quote.transit_days} business day${quote.transit_days > 1 ? 's' : ''}</span>` : ''}
                     </div>
                 </label>
             `).join('');
@@ -1520,7 +1528,7 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
         const deliveryEl = infoEl.querySelector('.shipping-selected-delivery');
 
         if (serviceEl) serviceEl.textContent = quote.service_name;
-        if (costEl) costEl.textContent = `$${quote.total_charge.toFixed(2)}`;
+        if (costEl) costEl.textContent = `$${parseFloat(quote.total_cost).toFixed(2)}`;
         if (deliveryEl && quote.estimated_delivery) {
             deliveryEl.textContent = `Est. delivery: ${new Date(quote.estimated_delivery).toLocaleDateString()}`;
         }
@@ -2379,6 +2387,13 @@ async function init(): Promise<void> {
         if (e.key === 'Enter' && !branchSubmitBtn.disabled) {
             handleBranchSubmit();
         }
+    });
+
+    // Switch branch button
+    switchBranchBtn.addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        currentBranch = null;
+        showBranchSetup();
     });
 
     // Approval filters (warehouse only)
