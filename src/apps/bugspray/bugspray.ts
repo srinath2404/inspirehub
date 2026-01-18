@@ -363,7 +363,7 @@ function renderReports(): void {
  */
 async function openReportDetail(id: string): Promise<void> {
     modalBody.innerHTML = '<div class="loading">Loading details...</div>';
-    modalFooter.style.display = 'none';
+    modalFooter.classList.add('hidden');
     detailModal.classList.add('active');
 
     try {
@@ -430,7 +430,7 @@ async function openReportDetail(id: string): Promise<void> {
 
         // Show triage actions in dev mode
         if (isDev && detail.labels.includes('needs-triage')) {
-            modalFooter.style.display = 'flex';
+            modalFooter.classList.remove('hidden');
             modalFooter.innerHTML = `
                 <button class="btn btn-success" id="approveBtn">Approve</button>
                 <button class="btn btn-danger" id="rejectBtn">Reject</button>
@@ -440,7 +440,7 @@ async function openReportDetail(id: string): Promise<void> {
             document.getElementById('rejectBtn')?.addEventListener('click', () => triageReport('reject'));
         } else if (isDev) {
             // Show actions and priority controls for approved reports
-            modalFooter.style.display = 'flex';
+            modalFooter.classList.remove('hidden');
             modalFooter.innerHTML = `
                 <div class="footer-actions">
                     ${detail.status === 'open' ? `
