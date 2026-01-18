@@ -16,7 +16,10 @@
     "build:linux": "electron-builder --linux",
     "build:local:mac": "node scripts/build-python.js && electron-builder --mac",
     "test": "jest",
-    "lint": "eslint src/ modules/"
+    "lint": "eslint src/ modules/",
+    "lint:py": "uv run ruff check python/ modules/*/backend/",
+    "lint:py:fix": "uv run ruff check --fix python/ modules/*/backend/",
+    "typecheck": "uv run mypy modules/equipment/backend/ --exclude alembic && uv run mypy modules/price-list/backend/"
   },
   "author": "AV Inspire",
   "license": "MIT",
