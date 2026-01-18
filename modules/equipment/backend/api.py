@@ -105,6 +105,11 @@ class RateLimiter:
                 return True
             return False
 
+    def reset(self) -> None:
+        """Reset all rate limiting state. Useful for testing."""
+        with self.lock:
+            self.requests.clear()
+
 
 # Global rate limiter instance
 rate_limiter = RateLimiter()

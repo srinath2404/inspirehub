@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 
 import pytest
-from api import app
+from api import app, rate_limiter
 from database import Base, get_db
 from models import (
     EquipmentItem,
@@ -22,6 +22,14 @@ from sqlalchemy.pool import StaticPool
 
 # Use in-memory SQLite for tests
 SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """Reset the API rate limiter before each test."""
+    rate_limiter.reset()
+    yield
+    rate_limiter.reset()
 
 
 @pytest.fixture(scope="function")
