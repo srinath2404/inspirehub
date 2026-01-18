@@ -9,10 +9,22 @@ Schema based on GitHub issue #4 PRD:
 """
 
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from enum import Enum
 
 from database import Base
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Table,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -68,6 +80,18 @@ class Location(Base):
     address: Mapped[str | None] = mapped_column(Text)
     region: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    # Shipping address fields (for UPS integration)
+    shipping_address_line1: Mapped[str | None] = mapped_column(String(255))
+    shipping_address_line2: Mapped[str | None] = mapped_column(String(255))
+    shipping_city: Mapped[str | None] = mapped_column(String(100))
+    shipping_state: Mapped[str | None] = mapped_column(String(2))
+    shipping_postal_code: Mapped[str | None] = mapped_column(String(20))
+    shipping_country: Mapped[str] = mapped_column(String(2), default="US")
+    shipping_phone: Mapped[str | None] = mapped_column(String(20))
+    shipping_contact_name: Mapped[str | None] = mapped_column(String(255))
+    address_validated: Mapped[bool] = mapped_column(Boolean, default=False)
+    address_validated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     # Relationships
     equipment_items: Mapped[list["EquipmentItem"]] = relationship(
@@ -154,6 +178,13 @@ class Request(Base):
     reviewed_by_user_id: Mapped[str | None] = mapped_column(String(255))
     denial_reason: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
+
+    # Shipping fields (for UPS integration)
+    ship_by_date: Mapped[date | None] = mapped_column(Date)
+    tracking_number: Mapped[str | None] = mapped_column(String(50))
+    shipping_service_code: Mapped[str | None] = mapped_column(String(10))
+    shipping_cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    shipped_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     # Relationships
     requesting_location: Mapped["Location"] = relationship(

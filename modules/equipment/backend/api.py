@@ -56,7 +56,14 @@ from schemas import (
     RequestLineResponse,
     RequestResponse,
     RequestUpdate,
+    SelectShippingRequest,
+    ShippingQuoteResponse,
+    ShippingQuotesResponse,
+    TrackingEventResponse,
+    TrackingResponse,
 )
+from shipping import ShippingService
+from shipping.models import PackageDimensions, ShippingAddress
 
 from shared.logging import get_logger
 from shared.logging import setup_logging as shared_setup_logging
@@ -822,6 +829,231 @@ def assign_item_to_line(
     db.commit()
 
     return {"message": "Item assigned successfully"}
+
+
+# ============================================================
+# Shipping Endpoints
+# ============================================================
+
+# Singleton shipping service instance
+_shipping_service: ShippingService | None = None
+
+
+def get_shipping_service() -> ShippingService:
+    """Get or create the shipping service singleton."""
+    global _shipping_service
+    if _shipping_service is None:
+        _shipping_service = ShippingService()
+    return _shipping_service
+
+
+def _build_shipping_address_from_location(location: Location) -> ShippingAddress | None:
+    """Build a ShippingAddress from a Location's shipping fields."""
+    # Check required fields are present
+    if not all([
+        location.shipping_address_line1,
+        location.shipping_city,
+        location.shipping_state,
+        location.shipping_postal_code,
+    ]):
+        return None
+
+    # Type narrowing - these are guaranteed non-None after the check above
+    assert location.shipping_address_line1 is not None
+    assert location.shipping_city is not None
+    assert location.shipping_state is not None
+    assert location.shipping_postal_code is not None
+
+    return ShippingAddress(
+        name=location.name,
+        attention=location.shipping_contact_name,
+        address_line1=location.shipping_address_line1,
+        address_line2=location.shipping_address_line2,
+        city=location.shipping_city,
+        state=location.shipping_state,
+        postal_code=location.shipping_postal_code,
+        country=location.shipping_country,
+        phone=location.shipping_phone,
+        is_residential=False,
+    )
+
+
+@app.get("/api/requests/{request_id}/shipping-quotes", response_model=ShippingQuotesResponse)
+async def get_shipping_quotes(request_id: int, db: Session = Depends(get_db)):
+    """Get shipping quotes for a request based on needed_from_date."""
+    # Get request with locations
+    req = db.query(RequestModel).options(
+        joinedload(RequestModel.requesting_location),
+        joinedload(RequestModel.source_location),
+        joinedload(RequestModel.lines).joinedload(RequestLine.equipment_type)
+    ).filter(RequestModel.id == request_id).first()
+
+    if not req:
+        raise HTTPException(status_code=404, detail="Request not found")
+
+    # Validate request status (only quotes for submitted/approved)
+    if req.status not in [RequestStatus.SUBMITTED.value, RequestStatus.APPROVED.value]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot get shipping quotes for request in {req.status} status"
+        )
+
+    # Build shipping addresses from locations
+    origin = _build_shipping_address_from_location(req.source_location)
+    if not origin:
+        raise HTTPException(
+            status_code=400,
+            detail="Source location does not have complete shipping address"
+        )
+
+    destination = _build_shipping_address_from_location(req.requesting_location)
+    if not destination:
+        raise HTTPException(
+            status_code=400,
+            detail="Requesting location does not have complete shipping address"
+        )
+
+    # Build package dimensions from request lines
+    shipping_service = get_shipping_service()
+    packages: list[PackageDimensions] = []
+    for line in req.lines:
+        dims = shipping_service.get_equipment_dimensions(
+            line.equipment_type.name,
+            line.equipment_type.category
+        )
+        # Add package for each quantity
+        for _ in range(line.quantity):
+            packages.append(dims)
+
+    if not packages:
+        raise HTTPException(status_code=400, detail="Request has no equipment lines")
+
+    # Get quotes from shipping service
+    try:
+        quotes = await shipping_service.get_shipping_quotes(
+            origin=origin,
+            destination=destination,
+            packages=packages,
+            needed_by=req.needed_from_date,
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to get shipping quotes: {e!s}"
+        ) from e
+
+    return ShippingQuotesResponse(
+        request_id=request_id,
+        needed_by_date=req.needed_from_date,
+        quotes=[
+            ShippingQuoteResponse(
+                carrier=q.carrier,
+                service_code=q.service_code,
+                service_name=q.service_name,
+                transit_days=q.transit_days,
+                ship_by_date=q.ship_by_date,
+                estimated_delivery=q.estimated_delivery,
+                guaranteed=q.guaranteed,
+                base_rate=q.base_rate,
+                fuel_surcharge=q.fuel_surcharge,
+                other_charges=q.other_charges,
+                total_cost=q.total_cost,
+                recommended=q.recommended,
+                recommendation_reason=q.recommendation_reason,
+            )
+            for q in quotes
+        ]
+    )
+
+
+@app.post("/api/requests/{request_id}/select-shipping", response_model=RequestResponse)
+async def select_shipping(
+    request_id: int,
+    selection: SelectShippingRequest,
+    db: Session = Depends(get_db)
+):
+    """Select a shipping option and calculate ship-by date."""
+    req = db.query(RequestModel).filter(RequestModel.id == request_id).first()
+
+    if not req:
+        raise HTTPException(status_code=404, detail="Request not found")
+
+    # Validate request status
+    if req.status not in [RequestStatus.SUBMITTED.value, RequestStatus.APPROVED.value]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot select shipping for request in {req.status} status"
+        )
+
+    # Get transit days for the selected service
+    shipping_service = get_shipping_service()
+    transit_days = shipping_service.get_transit_days_for_service(selection.service_code)
+
+    # Calculate ship-by date
+    ship_by = shipping_service.calculate_ship_by_date(
+        req.needed_from_date,
+        transit_days
+    )
+
+    # Update request with shipping info
+    req.shipping_service_code = selection.service_code
+    req.ship_by_date = ship_by
+
+    db.commit()
+    db.refresh(req)
+
+    return req
+
+
+@app.get("/api/requests/{request_id}/tracking", response_model=TrackingResponse)
+async def get_tracking(request_id: int, db: Session = Depends(get_db)):
+    """Get tracking information for a shipped request."""
+    req = db.query(RequestModel).filter(RequestModel.id == request_id).first()
+
+    if not req:
+        raise HTTPException(status_code=404, detail="Request not found")
+
+    if not req.tracking_number:
+        raise HTTPException(
+            status_code=400,
+            detail="Request does not have a tracking number"
+        )
+
+    # Get tracking info from shipping service
+    shipping_service = get_shipping_service()
+    try:
+        tracking = await shipping_service.track_shipment(req.tracking_number)
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to get tracking info: {e!s}"
+        ) from e
+
+    return TrackingResponse(
+        request_id=request_id,
+        tracking_number=tracking.tracking_number,
+        status=tracking.status.value,
+        status_description=tracking.status_description,
+        estimated_delivery=tracking.estimated_delivery,
+        actual_delivery=tracking.actual_delivery,
+        signed_by=tracking.signed_by,
+        current_city=tracking.current_city,
+        current_state=tracking.current_state,
+        current_location_display=tracking.current_location_display,
+        events=[
+            TrackingEventResponse(
+                timestamp=e.timestamp,
+                description=e.description,
+                status_code=e.status_code,
+                city=e.city,
+                state=e.state,
+                postal_code=e.postal_code,
+                country=e.country,
+                location_display=e.location_display,
+            )
+            for e in tracking.events
+        ]
+    )
 
 
 # ============================================================

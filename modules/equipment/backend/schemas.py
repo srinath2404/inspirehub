@@ -1,6 +1,7 @@
 """Pydantic schemas for Equipment API v2 requests and responses."""
 
 from datetime import date, datetime
+from decimal import Decimal
 
 from models import ItemCondition, LocationType, RequestStatus
 from pydantic import BaseModel, Field
@@ -19,7 +20,15 @@ class LocationBase(BaseModel):
 
 class LocationCreate(LocationBase):
     """Schema for creating a location."""
-    pass
+    # Shipping address fields (optional on create)
+    shipping_address_line1: str | None = Field(None, max_length=255)
+    shipping_address_line2: str | None = Field(None, max_length=255)
+    shipping_city: str | None = Field(None, max_length=100)
+    shipping_state: str | None = Field(None, max_length=2)
+    shipping_postal_code: str | None = Field(None, max_length=20)
+    shipping_country: str = Field("US", max_length=2)
+    shipping_phone: str | None = Field(None, max_length=20)
+    shipping_contact_name: str | None = Field(None, max_length=255)
 
 
 class LocationUpdate(BaseModel):
@@ -27,6 +36,15 @@ class LocationUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=255)
     address: str | None = None
     region: str | None = Field(None, max_length=100)
+    # Shipping address fields
+    shipping_address_line1: str | None = Field(None, max_length=255)
+    shipping_address_line2: str | None = Field(None, max_length=255)
+    shipping_city: str | None = Field(None, max_length=100)
+    shipping_state: str | None = Field(None, max_length=2)
+    shipping_postal_code: str | None = Field(None, max_length=20)
+    shipping_country: str | None = Field(None, max_length=2)
+    shipping_phone: str | None = Field(None, max_length=20)
+    shipping_contact_name: str | None = Field(None, max_length=255)
 
 
 class LocationResponse(LocationBase):
@@ -34,6 +52,17 @@ class LocationResponse(LocationBase):
     id: int
     created_at: datetime
     is_warehouse: bool
+    # Shipping address fields
+    shipping_address_line1: str | None = None
+    shipping_address_line2: str | None = None
+    shipping_city: str | None = None
+    shipping_state: str | None = None
+    shipping_postal_code: str | None = None
+    shipping_country: str = "US"
+    shipping_phone: str | None = None
+    shipping_contact_name: str | None = None
+    address_validated: bool = False
+    address_validated_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
@@ -196,6 +225,12 @@ class RequestResponse(BaseModel):
     reviewed_by_user_id: str | None
     denial_reason: str | None
     notes: str | None
+    # Shipping fields
+    ship_by_date: date | None = None
+    tracking_number: str | None = None
+    shipping_service_code: str | None = None
+    shipping_cost: Decimal | None = None
+    shipped_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
@@ -241,6 +276,66 @@ class PaginatedResponse(BaseModel):
     page: int
     page_size: int
     pages: int
+
+
+# ============================================================
+# Shipping Schemas
+# ============================================================
+
+class ShippingQuoteResponse(BaseModel):
+    """Schema for a shipping quote."""
+    carrier: str = "UPS"
+    service_code: str
+    service_name: str
+    transit_days: int
+    ship_by_date: date
+    estimated_delivery: date
+    guaranteed: bool = False
+    base_rate: Decimal
+    fuel_surcharge: Decimal = Decimal("0")
+    other_charges: Decimal = Decimal("0")
+    total_cost: Decimal
+    recommended: bool = False
+    recommendation_reason: str | None = None
+
+
+class ShippingQuotesResponse(BaseModel):
+    """Schema for shipping quotes response."""
+    request_id: int
+    needed_by_date: date
+    quotes: list[ShippingQuoteResponse]
+
+
+class SelectShippingRequest(BaseModel):
+    """Schema for selecting a shipping option."""
+    service_code: str = Field(..., description="UPS service code (e.g., '03' for Ground)")
+
+
+class TrackingEventResponse(BaseModel):
+    """Schema for a tracking event."""
+    timestamp: datetime
+    description: str
+    status_code: str | None = None
+    city: str | None = None
+    state: str | None = None
+    postal_code: str | None = None
+    country: str | None = None
+    location_display: str | None = None
+
+
+class TrackingResponse(BaseModel):
+    """Schema for tracking information."""
+    request_id: int
+    tracking_number: str
+    status: str
+    status_description: str
+    estimated_delivery: datetime | None = None
+    actual_delivery: datetime | None = None
+    signed_by: str | None = None
+    current_city: str | None = None
+    current_state: str | None = None
+    current_location_display: str | None = None
+    events: list[TrackingEventResponse] = []
 
 
 # Update forward references
