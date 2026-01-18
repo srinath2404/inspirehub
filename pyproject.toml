@@ -46,6 +46,7 @@ select = [
 ]
 ignore = [
     "E501",   # line too long (handled by formatter)
+    "B008",   # Depends() in function defaults is correct for FastAPI
 ]
 
 [tool.mypy]

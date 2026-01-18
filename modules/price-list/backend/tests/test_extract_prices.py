@@ -3,21 +3,22 @@ Unit tests for extract_prices.py
 
 Tests the core price extraction functions using mocked PyMuPDF objects.
 """
-import pytest
-from unittest.mock import Mock, patch, MagicMock
-import sys
 import os
+import sys
+from unittest.mock import MagicMock, Mock, patch
+
+import pytest
 
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from extract_prices import (
-    parse_price_value,
+    PRICE_PATTERN,
+    PriceItem,
     color_int_to_rgb,
     find_description_for_price,
+    parse_price_value,
     prices_to_json,
-    PriceItem,
-    PRICE_PATTERN,
 )
 
 

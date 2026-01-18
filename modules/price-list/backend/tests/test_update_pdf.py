@@ -3,21 +3,21 @@ Unit tests for update_pdf.py
 
 Tests the core PDF update functions using mocked PyMuPDF objects.
 """
-import pytest
-from unittest.mock import Mock, patch, MagicMock
-import sys
 import os
+import sys
+from unittest.mock import MagicMock, Mock, patch
+
+import pytest
 
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from update_pdf import (
-    get_font_path,
-    format_new_price,
-    _replace_with_retry,
     CALIBRI_FONT_PATHS,
-    FALLBACK_FONT,
     WINDOWS_REPLACE_MAX_RETRIES,
+    _replace_with_retry,
+    format_new_price,
+    get_font_path,
 )
 
 
@@ -684,7 +684,6 @@ class TestBboxValidation:
 
     def test_rejects_nan_coordinates(self):
         """Test that NaN coordinates are rejected."""
-        import math
         from update_pdf import update_prices
 
         price_updates = [

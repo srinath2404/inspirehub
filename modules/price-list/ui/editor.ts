@@ -95,7 +95,7 @@ function sanitizeLogMessage(message: string): string {
         // Unix absolute paths (e.g., /Users/name/Documents/sensitive.pdf)
         /\/(?:Users|home|var|tmp|opt|etc|mnt|media|Volumes)[^\s:'"<>|]*\.pdf/gi,
         // Windows paths with drive letter (C:\path or C:/path)
-        /[A-Za-z]:[\\\/][^\s:'"<>|]*\.pdf/gi,
+        /[A-Za-z]:[\\/][^\s:'"<>|]*\.pdf/gi,
         // Any path with multiple segments ending in .pdf
         /(?:\.\.?\/)?(?:[^\s/\\:'"<>|]+[/\\])+[^\s/\\:'"<>|]+\.pdf/gi,
     ];

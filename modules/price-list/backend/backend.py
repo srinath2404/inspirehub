@@ -8,22 +8,21 @@ import logging
 import os
 import re
 import secrets
-import socket
 import sys
 import threading
 import time
 from collections import defaultdict
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 # Add parent directory to path for shared imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import fitz  # PyMuPDF - needed for exception types
-
 from extract_prices import extract_prices, prices_to_json
 from update_pdf import update_prices
-from shared.logging import setup_logging as shared_setup_logging, get_logger
+
+from shared.logging import setup_logging as shared_setup_logging
 
 # Configuration
 DEFAULT_PORT = 8080
@@ -173,7 +172,7 @@ def validate_pdf_path(path: str) -> str:
     try:
         resolved_path = path_obj.resolve(strict=False)
     except (OSError, RuntimeError) as e:
-        raise ValueError(f"Invalid path: {e}")
+        raise ValueError(f"Invalid path: {e}") from e
 
     # Check that the path is absolute
     if not resolved_path.is_absolute():
@@ -292,7 +291,7 @@ class APIHandler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', 'application/pdf')
         self._send_cors_headers()
         self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
-        self.send_header('Content-Length', len(pdf_bytes))
+        self.send_header('Content-Length', str(len(pdf_bytes)))
         self.end_headers()
         self.wfile.write(pdf_bytes)
 
@@ -377,7 +376,7 @@ class APIHandler(BaseHTTPRequestHandler):
             finally:
                 # Restore original timeout
                 self.connection.settimeout(original_timeout)
-        except socket.timeout:
+        except TimeoutError:
             logger.warning(f"Request body read timeout from {self.client_address[0]}")
             self.send_json({
                 'success': False,
@@ -391,7 +390,7 @@ class APIHandler(BaseHTTPRequestHandler):
         # Decode request body with proper error handling
         try:
             body = raw_body.decode('utf-8')
-        except UnicodeDecodeError as e:
+        except UnicodeDecodeError:
             logger.warning(f"Invalid UTF-8 in request body from {self.client_address[0]}")
             self.send_json({
                 'success': False,
@@ -427,7 +426,7 @@ class APIHandler(BaseHTTPRequestHandler):
                     'prices': prices_to_json(prices)
                 })
 
-            except json.JSONDecodeError as e:
+            except json.JSONDecodeError:
                 self.send_json({'success': False, 'error': 'Invalid JSON'}, 400)
             except FileNotFoundError as e:
                 logger.error(f"PDF file not found - FileNotFoundError: {e}")
@@ -566,7 +565,7 @@ class APIHandler(BaseHTTPRequestHandler):
                         'details': result
                     }, 500)
 
-            except json.JSONDecodeError as e:
+            except json.JSONDecodeError:
                 self.send_json({'success': False, 'error': 'Invalid JSON'}, 400)
             except FileNotFoundError as e:
                 logger.error(f"File not found during export - FileNotFoundError: {e}")

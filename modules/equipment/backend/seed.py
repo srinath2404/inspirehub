@@ -10,13 +10,19 @@ Creates sample data for development and testing:
 import argparse
 from datetime import date, timedelta
 
-from sqlalchemy.orm import Session
-
-from database import SessionLocal, engine, Base
+from database import Base, SessionLocal, engine
 from models import (
-    Location, EquipmentType, EquipmentItem, Request, RequestLine,
-    equipment_type_parts, ItemCondition, LocationType, RequestStatus
+    EquipmentItem,
+    EquipmentType,
+    ItemCondition,
+    Location,
+    LocationType,
+    Request,
+    RequestLine,
+    RequestStatus,
+    equipment_type_parts,
 )
+from sqlalchemy.orm import Session
 
 
 def clear_data(db: Session) -> None:
@@ -264,7 +270,7 @@ def seed_equipment_items(db: Session, types: dict[str, EquipmentType], locations
 
         # Most at warehouse
         warehouse_qty = int(qty * 0.7)
-        for i in range(warehouse_qty):
+        for _ in range(warehouse_qty):
             item = EquipmentItem(
                 equipment_type_id=eq_type.id,
                 barcode=f"BC-{item_counter:08d}",
@@ -280,7 +286,7 @@ def seed_equipment_items(db: Session, types: dict[str, EquipmentType], locations
         remaining = qty - warehouse_qty
         per_hotel = remaining // len(hotels)
         for hotel in hotels:
-            for i in range(per_hotel):
+            for _ in range(per_hotel):
                 item = EquipmentItem(
                     equipment_type_id=eq_type.id,
                     barcode=f"BC-{item_counter:08d}",

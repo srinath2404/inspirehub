@@ -8,37 +8,58 @@ import signal
 import sys
 import time
 from collections import defaultdict
-from datetime import datetime, timezone
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 
-from fastapi import FastAPI, HTTPException, Depends, Query, Request
+import uvicorn
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import and_, func
+from sqlalchemy.orm import Session, joinedload
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
-from sqlalchemy import func, and_, or_
-from sqlalchemy.orm import Session, joinedload
-import uvicorn
 
 # Add parent directory to path for shared imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from shared.logging import setup_logging as shared_setup_logging, get_logger
-
-from database import get_db, engine, Base
+from database import Base, engine, get_db
 from models import (
-    Location, EquipmentType, EquipmentItem, Request, RequestLine,
-    equipment_type_parts, RequestStatus, ItemCondition, LocationType
+    EquipmentItem,
+    EquipmentType,
+    ItemCondition,
+    Location,
+    RequestLine,
+    RequestStatus,
+    equipment_type_parts,
+)
+from models import (
+    Request as RequestModel,
 )
 from schemas import (
-    LocationCreate, LocationUpdate, LocationResponse,
-    EquipmentTypeCreate, EquipmentTypeUpdate, EquipmentTypeResponse,
-    EquipmentTypeWithParts, PartAssignment, PartInfo,
-    EquipmentItemCreate, EquipmentItemUpdate, EquipmentItemResponse, EquipmentItemDetail,
-    RequestCreate, RequestUpdate, RequestResponse, RequestDetail, RequestLineResponse,
-    AvailabilityQuery, AvailabilityResponse,
+    AvailabilityResponse,
+    EquipmentItemCreate,
+    EquipmentItemDetail,
+    EquipmentItemResponse,
+    EquipmentItemUpdate,
+    EquipmentTypeCreate,
+    EquipmentTypeResponse,
+    EquipmentTypeUpdate,
+    EquipmentTypeWithParts,
+    LocationCreate,
+    LocationResponse,
+    LocationUpdate,
+    PartAssignment,
+    PartInfo,
+    RequestCreate,
+    RequestDetail,
+    RequestLineResponse,
+    RequestResponse,
+    RequestUpdate,
 )
 
+from shared.logging import get_logger
+from shared.logging import setup_logging as shared_setup_logging
 
 # Configuration
 MAX_REQUEST_BODY_SIZE = 10 * 1024 * 1024  # 10MB limit for request bodies
@@ -427,7 +448,7 @@ def remove_part_from_type(
         )
     )
     db.commit()
-    if result.rowcount == 0:
+    if result.rowcount == 0:  # type: ignore[attr-defined]
         raise HTTPException(status_code=404, detail="Part relationship not found")
     return {"message": "Part removed successfully"}
 
@@ -582,26 +603,26 @@ def list_requests(
     db: Session = Depends(get_db)
 ):
     """List requests with optional filters."""
-    query = db.query(Request)
+    query = db.query(RequestModel)
 
     if status:
-        query = query.filter(Request.status == status)
+        query = query.filter(RequestModel.status == status)
     if requesting_location_id:
-        query = query.filter(Request.requesting_location_id == requesting_location_id)
+        query = query.filter(RequestModel.requesting_location_id == requesting_location_id)
     if source_location_id:
-        query = query.filter(Request.source_location_id == source_location_id)
+        query = query.filter(RequestModel.source_location_id == source_location_id)
 
-    return query.order_by(Request.submitted_at.desc()).all()
+    return query.order_by(RequestModel.submitted_at.desc()).all()
 
 
 @app.get("/api/requests/{request_id}", response_model=RequestDetail)
 def get_request(request_id: int, db: Session = Depends(get_db)):
     """Get a single request with full details."""
-    req = db.query(Request).options(
-        joinedload(Request.requesting_location),
-        joinedload(Request.source_location),
-        joinedload(Request.lines).joinedload(RequestLine.equipment_type)
-    ).filter(Request.id == request_id).first()
+    req = db.query(RequestModel).options(
+        joinedload(RequestModel.requesting_location),
+        joinedload(RequestModel.source_location),
+        joinedload(RequestModel.lines).joinedload(RequestLine.equipment_type)
+    ).filter(RequestModel.id == request_id).first()
 
     if not req:
         raise HTTPException(status_code=404, detail="Request not found")
@@ -677,7 +698,7 @@ def create_request(req: RequestCreate, db: Session = Depends(get_db)):
             )
 
     # Create request
-    db_request = Request(
+    db_request = RequestModel(
         requesting_location_id=req.requesting_location_id,
         source_location_id=req.source_location_id,
         requester_user_id=req.requester_user_id,
@@ -711,7 +732,7 @@ def update_request(
     db: Session = Depends(get_db)
 ):
     """Update request status (approve/deny)."""
-    db_request = db.query(Request).filter(Request.id == request_id).first()
+    db_request = db.query(RequestModel).filter(RequestModel.id == request_id).first()
     if not db_request:
         raise HTTPException(status_code=404, detail="Request not found")
 
@@ -753,7 +774,7 @@ def update_request(
 
     # Set reviewed_at for approval/denial
     if new in [RequestStatus.APPROVED.value, RequestStatus.DENIED.value]:
-        db_request.reviewed_at = datetime.now(timezone.utc)
+        db_request.reviewed_at = datetime.now(UTC)
 
     db.commit()
     db.refresh(db_request)
@@ -769,7 +790,7 @@ def assign_item_to_line(
 ):
     """Assign a specific equipment item to a request line."""
     # Verify request and line exist
-    req = db.query(Request).filter(Request.id == request_id).first()
+    req = db.query(RequestModel).filter(RequestModel.id == request_id).first()
     if not req:
         raise HTTPException(status_code=404, detail="Request not found")
 
@@ -839,13 +860,13 @@ def check_availability(
 
         # Count reserved items (assigned to approved/fulfilled requests)
         reserved = db.query(func.count(RequestLine.assigned_item_id)).join(
-            Request
+            RequestModel
         ).join(
             EquipmentItem, RequestLine.assigned_item_id == EquipmentItem.id
         ).filter(
             EquipmentItem.location_id == row.location_id,
             EquipmentItem.equipment_type_id == equipment_type_id,
-            Request.status.in_([
+            RequestModel.status.in_([
                 RequestStatus.APPROVED.value,
                 RequestStatus.FULFILLED.value
             ])

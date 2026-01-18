@@ -1,19 +1,24 @@
 """Pytest configuration and shared fixtures for equipment API tests."""
 
-import pytest
 from datetime import date, timedelta
+
+import pytest
+from equipment.api import app
+from equipment.database import Base, get_db
+from equipment.models import (
+    EquipmentItem,
+    EquipmentType,
+    ItemCondition,
+    Location,
+    LocationType,
+    Request,
+    RequestLine,
+    RequestStatus,
+)
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi.testclient import TestClient
-
-from equipment.database import Base, get_db
-from equipment.api import app
-from equipment.models import (
-    Location, EquipmentType, EquipmentItem, Request, RequestLine,
-    ItemCondition, LocationType, RequestStatus
-)
-
 
 # Use in-memory SQLite for tests
 SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"

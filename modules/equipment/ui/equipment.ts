@@ -164,7 +164,7 @@ const STORAGE_KEY = 'equipment_branch_config';
 
 let equipmentTypes: EquipmentType[] = [];
 let categories: string[] = [];
-let availabilityByType: Map<number, AvailabilityResponse[]> = new Map();
+const availabilityByType: Map<number, AvailabilityResponse[]> = new Map();
 let currentFilter = '';
 let currentCategory = '';
 

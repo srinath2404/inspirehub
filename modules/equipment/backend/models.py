@@ -8,18 +8,17 @@ Schema based on GitHub issue #4 PRD:
 - REQUEST_LINE: Line items in a request
 """
 
-from datetime import datetime, date, timezone
+from datetime import UTC, date, datetime
 from enum import Enum
-from sqlalchemy import (
-    Integer, String, Text, Date, DateTime, Boolean, ForeignKey, Table, Column
-)
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from database import Base
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Table, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
 def utc_now() -> datetime:
     """Return current UTC time (timezone-aware)."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 # Enums for constrained values

@@ -2,8 +2,9 @@
 Pytest configuration and shared fixtures for price_list tests.
 """
 
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 
 @pytest.fixture

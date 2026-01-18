@@ -406,7 +406,7 @@ export class BackendManager {
     const isDev = process.env.NODE_ENV === "development";
     let executable: string;
     let args: string[];
-    let cwd: string | undefined = config.cwd;
+    const cwd: string | undefined = config.cwd;
 
     if (isDev) {
       // Development: use venv Python

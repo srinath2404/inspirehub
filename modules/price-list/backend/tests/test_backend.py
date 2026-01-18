@@ -1,19 +1,19 @@
 """Tests for backend.py utility functions."""
-import re
 import json
-import pytest
-import time
-import threading
-import secrets
-from unittest.mock import Mock, MagicMock, patch
-import sys
 import os
+import re
+import sys
+import threading
+import time
+from unittest.mock import Mock, patch
+
+import pytest
 
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import backend
-from backend import RateLimiter, validate_pdf_path, is_localhost_request, APIHandler
+from backend import APIHandler, RateLimiter, is_localhost_request, validate_pdf_path
 
 
 def increment_year(match):
@@ -89,8 +89,11 @@ def create_mock_handler(method='GET', path='/api/health', origin='http://localho
 
     # Track sent JSON responses
     handler.sent_responses = []
-    original_send_json = lambda data, status=200: handler.sent_responses.append((data, status))
-    handler.send_json = Mock(side_effect=original_send_json)
+
+    def track_send_json(data, status=200):
+        handler.sent_responses.append((data, status))
+
+    handler.send_json = Mock(side_effect=track_send_json)
 
     return handler
 
@@ -170,7 +173,7 @@ class TestRateLimiter:
         limiter = RateLimiter(max_requests=10, window_seconds=1.0)
 
         # Make 10 requests (should all succeed)
-        for i in range(10):
+        for _ in range(10):
             assert limiter.is_allowed('/api/test') is True
 
     @patch('backend.time.time')
@@ -180,7 +183,7 @@ class TestRateLimiter:
         limiter = RateLimiter(max_requests=10, window_seconds=1.0)
 
         # Fill up the limit
-        for i in range(10):
+        for _ in range(10):
             assert limiter.is_allowed('/api/test') is True
 
         # 11th request should be blocked
@@ -193,7 +196,7 @@ class TestRateLimiter:
         limiter = RateLimiter(max_requests=10, window_seconds=1.0)
 
         # Fill up the limit at t=1000
-        for i in range(10):
+        for _ in range(10):
             assert limiter.is_allowed('/api/test') is True
 
         # Advance time beyond window (t=1001.1)
@@ -242,7 +245,7 @@ class TestRateLimiter:
         limiter = RateLimiter(max_requests=5, window_seconds=1.0)
 
         # Use up all 5 requests
-        for i in range(5):
+        for _ in range(5):
             assert limiter.is_allowed('/api/test') is True
         assert limiter.is_allowed('/api/test') is False
 
@@ -250,7 +253,7 @@ class TestRateLimiter:
         mock_time.return_value = 1001.1
 
         # Should have 5 more requests available
-        for i in range(5):
+        for _ in range(5):
             assert limiter.is_allowed('/api/test') is True
         assert limiter.is_allowed('/api/test') is False
 

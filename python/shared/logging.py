@@ -23,7 +23,6 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Optional
 
 # Log directory - use /tmp on Unix for Bug Spray compatibility
 # On Windows, use temp directory
@@ -117,7 +116,7 @@ def setup_logging(
     return root_logger
 
 
-def get_logger(name: Optional[str] = None) -> logging.Logger:
+def get_logger(name: str | None = None) -> logging.Logger:
     """Get a logger instance.
 
     Args:
@@ -142,7 +141,7 @@ def get_all_log_paths() -> list[str]:
     ]
 
 
-def clear_logs(module: Optional[str] = None) -> None:
+def clear_logs(module: str | None = None) -> None:
     """Clear log file(s).
 
     Args:
@@ -151,9 +150,9 @@ def clear_logs(module: Optional[str] = None) -> None:
     if module:
         log_path = get_log_path(module)
         if os.path.exists(log_path):
-            with open(log_path, 'w') as f:
+            with open(log_path, 'w'):
                 pass  # Truncate file
     else:
         for path in get_all_log_paths():
-            with open(path, 'w') as f:
+            with open(path, 'w'):
                 pass  # Truncate file

@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/**/*",
+    "modules/*/ui/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "python",
+    "modules/*/backend"
+  ]
+}

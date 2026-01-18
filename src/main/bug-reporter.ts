@@ -1,6 +1,7 @@
 import { spawn, ChildProcess } from 'child_process';
 import { BrowserWindow, app, ipcMain, IpcMainEvent, net } from 'electron';
 import * as fs from 'fs/promises';
+import * as fsSync from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import {
@@ -28,7 +29,7 @@ function loadGitHubPAT(): string {
     // Then try config file (for packaged app)
     try {
         const configPath = path.join(__dirname, '..', 'config.json');
-        const config = JSON.parse(require('fs').readFileSync(configPath, 'utf-8'));
+        const config = JSON.parse(fsSync.readFileSync(configPath, 'utf-8'));
         return config.BUGSPRAY_GITHUB_PAT || '';
     } catch {
         return '';

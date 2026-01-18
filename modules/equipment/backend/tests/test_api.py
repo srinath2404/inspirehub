@@ -1,13 +1,17 @@
 """Comprehensive tests for Equipment API endpoints."""
 
-import pytest
 from datetime import date, timedelta
-from fastapi import status
 
 from equipment.models import (
-    Location, EquipmentType, EquipmentItem, Request, RequestLine,
-    ItemCondition, LocationType, RequestStatus
+    EquipmentItem,
+    EquipmentType,
+    ItemCondition,
+    LocationType,
+    Request,
+    RequestLine,
+    RequestStatus,
 )
+from fastapi import status
 
 
 class TestHealthEndpoint:

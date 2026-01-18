@@ -4,14 +4,15 @@ import sys
 from logging.config import fileConfig
 from pathlib import Path
 
-from sqlalchemy import engine_from_config, pool
 from alembic import context
+from sqlalchemy import engine_from_config, pool
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 # Import our models and database configuration
 from equipment.database import DATABASE_URL, Base
+
 from equipment import models  # noqa: F401 - Import to register models with Base
 
 # this is the Alembic Config object, which provides

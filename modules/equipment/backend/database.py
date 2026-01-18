@@ -7,8 +7,9 @@ Files reviewed: database.py, api.py, seed.py, models.py.
 """
 
 import os
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 # Database URL from environment variable or default to local Docker PostgreSQL
 #

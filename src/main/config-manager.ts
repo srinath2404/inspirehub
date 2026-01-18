@@ -76,7 +76,7 @@ export function setBranchId(branchId: string): void {
     if (!sanitized || sanitized.length > 100) {
         throw new Error('Branch ID must be 1-100 characters');
     }
-    if (!/^[\w\s\-]+$/.test(sanitized)) {
+    if (!/^[\w\s-]+$/.test(sanitized)) {
         throw new Error('Branch ID can only contain letters, numbers, spaces, dashes, and underscores');
     }
     config.branch_id = sanitized;

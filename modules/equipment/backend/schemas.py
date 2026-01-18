@@ -1,9 +1,9 @@
 """Pydantic schemas for Equipment API v2 requests and responses."""
 
 from datetime import date, datetime
-from pydantic import BaseModel, Field
-from models import ItemCondition, LocationType, RequestStatus
 
+from models import ItemCondition, LocationType, RequestStatus
+from pydantic import BaseModel, Field
 
 # ============================================================
 # Location Schemas

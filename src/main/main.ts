@@ -270,7 +270,7 @@ ipcMain.handle('save-file-dialog', async (event: IpcMainInvokeEvent, defaultName
         // Extract just the filename, removing any path components
         const baseName = path.basename(defaultName);
         // Only allow alphanumeric, spaces, dashes, underscores, and dots
-        const sanitized = baseName.replace(/[^a-zA-Z0-9\s\-_\.]/g, '_');
+        const sanitized = baseName.replace(/[^a-zA-Z0-9\s\-_.]/g, '_');
         // Ensure it ends with .pdf
         safeName = sanitized.endsWith('.pdf') ? sanitized : sanitized + '.pdf';
         // Limit filename length

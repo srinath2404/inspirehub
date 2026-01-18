@@ -1,11 +1,11 @@
 """
 Extract prices from PDF with their positions and descriptions.
 """
-import re
-import fitz  # PyMuPDF
-from dataclasses import dataclass
-from typing import List, Optional
 import logging
+import re
+from dataclasses import dataclass
+
+import fitz  # PyMuPDF
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +52,8 @@ def parse_price_value(text: str) -> tuple:
     clean = text.replace('$', '').replace('/hr', '').replace(',', '')
     try:
         value = float(clean)
-    except ValueError:
-        raise ValueError(f"Failed to parse price value from text: '{text}'")
+    except ValueError as e:
+        raise ValueError(f"Failed to parse price value from text: '{text}'") from e
 
     # Validate numeric range
     if value < 0:
@@ -83,9 +83,9 @@ def find_description_for_price(price_bbox: tuple, all_spans: list, tolerance: fl
     px0, py0, px1, py1 = price_bbox
     price_center_y = (py0 + py1) / 2
 
-    # Collect candidate descriptions
-    same_line_candidates = []
-    above_candidates = []
+    # Collect candidate descriptions: (distance, text, bbox)
+    same_line_candidates: list[tuple[float, str, tuple]] = []
+    above_candidates: list[tuple[float, str, tuple]] = []
 
     for span in all_spans:
         text = span['text'].strip()
@@ -121,7 +121,7 @@ def find_description_for_price(price_bbox: tuple, all_spans: list, tolerance: fl
     return "Unknown item"
 
 
-def extract_prices(pdf_path: str) -> List[PriceItem]:
+def extract_prices(pdf_path: str) -> list[PriceItem]:
     """
     Extract all prices from the PDF.
 
@@ -197,7 +197,7 @@ def extract_prices(pdf_path: str) -> List[PriceItem]:
     return prices
 
 
-def prices_to_json(prices: List[PriceItem]) -> list:
+def prices_to_json(prices: list[PriceItem]) -> list:
     """Convert list of PriceItem to JSON-serializable list."""
     return [
         {

@@ -2,14 +2,22 @@
 Update PDF prices using redaction with graphics preservation.
 Uses tight bounding boxes and fill=False to avoid visible white rectangles.
 """
+import logging
+import math
 import os
 import sys
-import math
 import tempfile
 import time
+from typing import Any, TypedDict
+
 import fitz  # PyMuPDF
-from typing import List, Dict, Optional
-import logging
+
+
+class UpdateResult(TypedDict):
+    """Type for update_prices return value."""
+    success: bool
+    updated: list[dict[str, Any]]
+    errors: list[str]
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +48,7 @@ WINDOWS_REPLACE_INITIAL_DELAY = 0.1  # seconds
 WINDOWS_REPLACE_BACKOFF_FACTOR = 2.0
 
 
-def get_font_path() -> Optional[str]:
+def get_font_path() -> str | None:
     """Get the font file path, with fallback.
 
     Returns the path to Calibri font if found for the current platform,
@@ -153,8 +161,8 @@ def _replace_with_retry(temp_path: str, output_path: str) -> None:
 def update_prices(
     input_pdf_path: str,
     output_pdf_path: str,
-    price_updates: List[Dict]
-) -> Dict:
+    price_updates: list[dict]
+) -> UpdateResult:
     """
     Update prices in a PDF using a hybrid approach:
     1. Use redaction with minimal footprint (small glyph heights)
@@ -381,7 +389,7 @@ def update_prices(
 
     logger.info(f"Updating {len(price_updates)} prices in {input_pdf_path}")
 
-    results = {
+    results: UpdateResult = {
         'success': True,
         'updated': [],
         'errors': []
@@ -393,7 +401,7 @@ def update_prices(
     # Open PDF using context manager to ensure proper cleanup
     with fitz.open(input_pdf_path) as doc:
         # Group updates by page
-        updates_by_page = {}
+        updates_by_page: dict[int, list[dict]] = {}
         for update in price_updates:
             page_num = update['page_num']
             if page_num not in updates_by_page:
