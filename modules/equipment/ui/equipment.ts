@@ -576,16 +576,16 @@ function updateUIForBranch(): void {
     // Show/hide tabs based on role
     if (currentBranch.isWarehouse) {
         // Warehouse sees: Catalog, Inventory Management, Approval Queue
-        myRequestsTab.style.display = 'none';
-        transfersTab.style.display = 'none';
-        inventoryTab.style.display = 'inline-flex';
-        approvalsTab.style.display = 'inline-flex';
+        myRequestsTab.classList.add('hidden');
+        transfersTab.classList.add('hidden');
+        inventoryTab.classList.remove('hidden');
+        approvalsTab.classList.remove('hidden');
     } else {
         // Hotels see: Catalog, My Requests, Transfer Requests
-        myRequestsTab.style.display = 'inline-flex';
-        transfersTab.style.display = 'inline-flex';
-        inventoryTab.style.display = 'none';
-        approvalsTab.style.display = 'none';
+        myRequestsTab.classList.remove('hidden');
+        transfersTab.classList.remove('hidden');
+        inventoryTab.classList.add('hidden');
+        approvalsTab.classList.add('hidden');
     }
 
     // Update badge counts
@@ -602,7 +602,7 @@ async function updateBadgeCounts(): Promise<void> {
             const pendingCount = allRequests.filter((r: RequestDetail) => r.status === 'Submitted').length;
             if (approvalsBadge) {
                 approvalsBadge.textContent = String(pendingCount);
-                approvalsBadge.style.display = pendingCount > 0 ? 'inline-flex' : 'none';
+                approvalsBadge.classList.toggle('hidden', pendingCount === 0);
             }
         } catch (error) {
             console.error('Failed to update approvals badge:', error);
@@ -614,7 +614,7 @@ async function updateBadgeCounts(): Promise<void> {
             const pendingCount = transfers.filter((r: RequestDetail) => r.status === 'Submitted').length;
             if (transfersBadge) {
                 transfersBadge.textContent = String(pendingCount);
-                transfersBadge.style.display = pendingCount > 0 ? 'inline-flex' : 'none';
+                transfersBadge.classList.toggle('hidden', pendingCount === 0);
             }
         } catch (error) {
             console.error('Failed to update transfers badge:', error);
@@ -727,11 +727,11 @@ function renderCatalog(): void {
     catalogGrid.innerHTML = '';
 
     if (filtered.length === 0) {
-        emptyState.style.display = 'flex';
+        emptyState.classList.remove('hidden');
         return;
     }
 
-    emptyState.style.display = 'none';
+    emptyState.classList.add('hidden');
 
     for (const type of filtered) {
         catalogGrid.appendChild(renderEquipmentCard(type));
@@ -830,7 +830,7 @@ async function showDetailModal(typeId: number): Promise<void> {
         modalRequestBtn.disabled = totalAvailable === 0;
         modalRequestBtn.dataset.typeId = String(typeId);
         // Hide the main request button since we have per-location buttons
-        modalRequestBtn.style.display = availability.length > 0 ? 'none' : 'inline-block';
+        modalRequestBtn.classList.toggle('hidden', availability.length > 0);
 
         detailModal.classList.add('active');
     } catch (error) {
@@ -902,19 +902,19 @@ function switchView(view: 'catalog' | 'my-requests' | 'transfers' | 'inventory' 
 // ============================================================
 
 async function loadMyRequests(): Promise<void> {
-    requestsLoadingState.style.display = 'flex';
-    requestsEmptyState.style.display = 'none';
+    requestsLoadingState.classList.remove('hidden');
+    requestsEmptyState.classList.add('hidden');
     requestList.innerHTML = '';
     requestList.appendChild(requestsLoadingState);
 
     try {
         myRequests = await fetchMyRequests();
-        requestsLoadingState.style.display = 'none';
+        requestsLoadingState.classList.add('hidden');
         renderMyRequests();
     } catch (error) {
         console.error('Failed to load requests:', error);
-        requestsLoadingState.style.display = 'none';
-        requestsEmptyState.style.display = 'flex';
+        requestsLoadingState.classList.add('hidden');
+        requestsEmptyState.classList.remove('hidden');
     }
 }
 
@@ -941,11 +941,11 @@ function renderMyRequests(): void {
     requestList.innerHTML = '';
 
     if (filtered.length === 0) {
-        requestsEmptyState.style.display = 'flex';
+        requestsEmptyState.classList.remove('hidden');
         return;
     }
 
-    requestsEmptyState.style.display = 'none';
+    requestsEmptyState.classList.add('hidden');
 
     for (const req of filtered) {
         requestList.appendChild(renderRequestCard(req));
@@ -1056,19 +1056,19 @@ function renderRequestCard(req: RequestDetail): HTMLDivElement {
 // ============================================================
 
 async function loadApprovals(): Promise<void> {
-    approvalsLoadingState.style.display = 'flex';
-    approvalsEmptyState.style.display = 'none';
+    approvalsLoadingState.classList.remove('hidden');
+    approvalsEmptyState.classList.add('hidden');
     approvalQueue.innerHTML = '';
     approvalQueue.appendChild(approvalsLoadingState);
 
     try {
         approvalRequests = await fetchMyRequests(); // Reuse - gets all requests with details
-        approvalsLoadingState.style.display = 'none';
+        approvalsLoadingState.classList.add('hidden');
         renderApprovals();
     } catch (error) {
         console.error('Failed to load approval requests:', error);
-        approvalsLoadingState.style.display = 'none';
-        approvalsEmptyState.style.display = 'flex';
+        approvalsLoadingState.classList.add('hidden');
+        approvalsEmptyState.classList.remove('hidden');
     }
 }
 
@@ -1095,11 +1095,11 @@ function renderApprovals(): void {
     }
 
     if (filtered.length === 0) {
-        approvalsEmptyState.style.display = 'flex';
+        approvalsEmptyState.classList.remove('hidden');
         return;
     }
 
-    approvalsEmptyState.style.display = 'none';
+    approvalsEmptyState.classList.add('hidden');
 
     for (const req of filtered) {
         approvalQueue.appendChild(renderApprovalCard(req));
@@ -1329,19 +1329,19 @@ async function denyTransfer(requestId: number, reason: string): Promise<void> {
 }
 
 async function loadTransfers(): Promise<void> {
-    transfersLoadingState.style.display = 'flex';
-    transfersEmptyState.style.display = 'none';
+    transfersLoadingState.classList.remove('hidden');
+    transfersEmptyState.classList.add('hidden');
     transferList.innerHTML = '';
     transferList.appendChild(transfersLoadingState);
 
     try {
         transferRequests = await fetchTransferRequests();
-        transfersLoadingState.style.display = 'none';
+        transfersLoadingState.classList.add('hidden');
         renderTransfers();
     } catch (error) {
         console.error('Failed to load transfer requests:', error);
-        transfersLoadingState.style.display = 'none';
-        transfersEmptyState.style.display = 'flex';
+        transfersLoadingState.classList.add('hidden');
+        transfersEmptyState.classList.remove('hidden');
     }
 }
 
@@ -1368,11 +1368,11 @@ function renderTransfers(): void {
     }
 
     if (filtered.length === 0) {
-        transfersEmptyState.style.display = 'flex';
+        transfersEmptyState.classList.remove('hidden');
         return;
     }
 
-    transfersEmptyState.style.display = 'none';
+    transfersEmptyState.classList.add('hidden');
 
     filtered.forEach((req: RequestDetail) => {
         const card = renderTransferCard(req);
@@ -1529,14 +1529,12 @@ function openTransferDenialModal(requestId: number): void {
     pendingTransferDenialRequestId = requestId;
     transferDenialReasonInput.value = '';
     transferDenialModal.classList.add('active');
-    transferDenialModal.style.display = 'flex';
     transferDenialReasonInput.focus();
 }
 
 function closeTransferDenialModal(): void {
     pendingTransferDenialRequestId = null;
     transferDenialModal.classList.remove('active');
-    transferDenialModal.style.display = 'none';
 }
 
 async function handleTransferDenyConfirm(): Promise<void> {
@@ -1577,7 +1575,7 @@ function resetWizard(): void {
     needByDateInput.value = '';
     returnByDateInput.value = '';
     permanentTransferCheckbox.checked = false;
-    returnDateGroup.style.display = 'block';
+    returnDateGroup.classList.remove('hidden');
     requestNotesTextarea.value = '';
     additionalItemsDiv.innerHTML = '';
     updateWizardStep();
@@ -1661,7 +1659,7 @@ function updateWizardStep(): void {
     });
 
     // Update buttons
-    wizardBackBtn.style.display = wizardStep > 1 ? 'inline-block' : 'none';
+    wizardBackBtn.classList.toggle('hidden', wizardStep <= 1);
     wizardNextBtn.textContent = wizardStep === 3 ? 'Submit Request' : 'Next';
 
     // Render step-specific content
@@ -1700,7 +1698,7 @@ function renderStep2(): void {
 
     // Render parts checklist
     if (primary.type.parts.length > 0) {
-        partsSection.style.display = 'block';
+        partsSection.classList.remove('hidden');
         partsChecklist.innerHTML = primary.type.parts.map(part => `
             <div class="part-checkbox-item ${part.required ? 'required' : ''}">
                 <input type="checkbox"
@@ -1728,7 +1726,7 @@ function renderStep2(): void {
             });
         });
     } else {
-        partsSection.style.display = 'none';
+        partsSection.classList.add('hidden');
     }
 
     // Render additional items
@@ -1962,8 +1960,8 @@ function renderItemPicker(filter = ''): void {
 // ============================================================
 
 async function loadData(): Promise<void> {
-    loadingState.style.display = 'flex';
-    emptyState.style.display = 'none';
+    loadingState.classList.remove('hidden');
+    emptyState.classList.add('hidden');
 
     try {
         // Fetch equipment types
@@ -1983,13 +1981,13 @@ async function loadData(): Promise<void> {
             availabilityByType.set(typeId, avail ?? []);
         }
 
-        loadingState.style.display = 'none';
+        loadingState.classList.add('hidden');
         renderCatalog();
         updateBackendStatus(true);
     } catch (error) {
         console.error('Failed to load equipment data:', error);
-        loadingState.style.display = 'none';
-        emptyState.style.display = 'flex';
+        loadingState.classList.add('hidden');
+        emptyState.classList.remove('hidden');
         updateBackendStatus(false, 'Failed to load');
     }
 }
@@ -2029,7 +2027,7 @@ async function init(): Promise<void> {
     });
 
     permanentTransferCheckbox.addEventListener('change', () => {
-        returnDateGroup.style.display = permanentTransferCheckbox.checked ? 'none' : 'block';
+        returnDateGroup.classList.toggle('hidden', permanentTransferCheckbox.checked);
     });
 
     needByDateInput.addEventListener('change', () => {
