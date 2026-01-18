@@ -59,11 +59,12 @@ jobs:
             --workpath build \
             --specpath build \
             --clean --noconfirm \
-            --add-data "${{ github.workspace }}/python/price_list/extract_prices.py:." \
-            --add-data "${{ github.workspace }}/python/price_list/update_pdf.py:." \
+            --add-data "${{ github.workspace }}/modules/price-list/backend/extract_prices.py:." \
+            --add-data "${{ github.workspace }}/modules/price-list/backend/update_pdf.py:." \
+            --add-data "${{ github.workspace }}/python/shared:shared" \
             --hidden-import fitz \
             --hidden-import pymupdf \
-            python/price_list/backend.py
+            modules/price-list/backend/backend.py
 
       - name: Build Python backend (Windows)
         if: matrix.platform == 'win'
@@ -73,11 +74,12 @@ jobs:
             --workpath build `
             --specpath build `
             --clean --noconfirm `
-            --add-data "${{ github.workspace }}\python\price_list\extract_prices.py;." `
-            --add-data "${{ github.workspace }}\python\price_list\update_pdf.py;." `
+            --add-data "${{ github.workspace }}\modules\price-list\backend\extract_prices.py;." `
+            --add-data "${{ github.workspace }}\modules\price-list\backend\update_pdf.py;." `
+            --add-data "${{ github.workspace }}\python\shared;shared" `
             --hidden-import fitz `
             --hidden-import pymupdf `
-            python/price_list/backend.py
+            modules/price-list/backend/backend.py
 
       - name: Build Electron app (macOS)
         if: matrix.platform == 'mac'
