@@ -571,3 +571,22 @@ body {
     border-color: #6366f1;
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }
+
+/* Utility classes to avoid inline styles (CSP compliance) */
+.report-card-meta-spaced {
+    margin-bottom: 16px;
+}
+
+.attachment-hint {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.priority-label {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.priority-selector-spaced {
+    margin-top: 4px;
+}

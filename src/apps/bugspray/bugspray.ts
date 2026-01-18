@@ -378,7 +378,7 @@ async function openReportDetail(id: string): Promise<void> {
 
         // Build modal content
         let content = `
-            <div class="report-card-meta" style="margin-bottom: 16px;">
+            <div class="report-card-meta report-card-meta-spaced">
                 <span class="status-badge ${escapeHtml(detail.status)}">${escapeHtml(detail.status).replace('_', ' ')}</span>
                 <span class="priority-badge p${detail.priority}">P${detail.priority}</span>
                 ${detail.labels.map(label => `
@@ -408,7 +408,7 @@ async function openReportDetail(id: string): Promise<void> {
                         ${detail.hasSystemInfo ? '<button class="attachment-tab" data-type="system-info">System Info</button>' : ''}
                     </div>
                     <div class="attachment-content" id="attachmentContent">
-                        <p style="color: #94a3b8; font-size: 14px;">Click a tab to view attachment</p>
+                        <p class="attachment-hint">Click a tab to view attachment</p>
                     </div>
                 </div>
             `;
@@ -454,8 +454,8 @@ async function openReportDetail(id: string): Promise<void> {
                     ` : ''}
                 </div>
                 <div class="footer-priority">
-                    <label style="font-size: 13px; color: #64748b;">Priority:</label>
-                    <div class="priority-selector" style="margin-top: 4px;">
+                    <label class="priority-label">Priority:</label>
+                    <div class="priority-selector priority-selector-spaced">
                         ${[1, 2, 3, 4].map(p => `
                             <button class="priority-btn ${detail.priority === p ? 'selected' : ''}" data-priority="${p}">P${p}</button>
                         `).join('')}
