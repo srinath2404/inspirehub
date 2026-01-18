@@ -1316,11 +1316,15 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
         card.classList.add('has-warning');
     }
 
+    // Check for chain transfer (source is not warehouse)
+    const isChainTransfer = req.source_location && !req.source_location.is_warehouse;
+
     const isPending = req.status === 'Submitted';
 
     // Calculate ship-by date urgency
     let shipByHtml = '';
     let shipByWarningClass = '';
+    let shipByWarningText = '';
     if (req.ship_by_date) {
         const shipByDate = new Date(req.ship_by_date);
         const today = new Date();
@@ -1329,8 +1333,13 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
 
         if (daysUntil < 0) {
             shipByWarningClass = 'ship-by-overdue';
+            shipByWarningText = `⚠️ Ship by date passed (${Math.abs(daysUntil)} day${Math.abs(daysUntil) > 1 ? 's' : ''} ago)`;
+        } else if (daysUntil === 0) {
+            shipByWarningClass = 'ship-by-overdue';
+            shipByWarningText = '⚠️ Must ship today';
         } else if (daysUntil <= 2) {
             shipByWarningClass = 'ship-by-urgent';
+            shipByWarningText = `Ships in ${daysUntil} day${daysUntil > 1 ? 's' : ''}`;
         }
 
         shipByHtml = `
@@ -1338,6 +1347,7 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
                 <span class="ship-by-icon">📦</span>
                 <span>Ship by ${shipByDate.toLocaleDateString()}</span>
             </div>
+            ${shipByWarningText ? `<div class="ship-by-warning-text ${shipByWarningClass}">${shipByWarningText}</div>` : ''}
         `;
     }
 
@@ -1364,6 +1374,12 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
                         <span>Stock concern</span>
                     </div>
                 ` : ''}
+                ${isChainTransfer ? `
+                    <div class="chain-transfer-warning" title="Equipment originates from ${escapeHtml(req.source_location?.name ?? 'another hotel')}, not from warehouse">
+                        <span class="chain-transfer-icon">🔄</span>
+                        <span>Hotel-to-Hotel</span>
+                    </div>
+                ` : ''}
             </div>
         </div>
         <div class="approval-card-body">
@@ -1377,11 +1393,14 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
                 </thead>
                 <tbody>
                     ${lineStockInfo.map(({ line, available, isLow, isInsufficient }) => `
-                        <tr>
+                        <tr class="${isInsufficient ? 'row-insufficient' : ''}">
                             <td>${escapeHtml(line.equipment_type?.name ?? `Type #${line.equipment_type_id}`)}</td>
                             <td class="qty-cell">${line.quantity}</td>
                             <td class="stock-cell ${isInsufficient ? 'stock-insufficient' : isLow ? 'stock-low' : 'stock-ok'}">
-                                ${available}
+                                ${isInsufficient
+                                    ? `<span class="stock-partial-warning">${available} of ${line.quantity} available</span>`
+                                    : available
+                                }
                             </td>
                         </tr>
                     `).join('')}
@@ -1404,6 +1423,11 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
 
             ${isPending ? `
                 <div class="shipping-selector" data-request-id="${req.id}">
+                    <div class="shipping-date-section">
+                        <label class="shipping-date-label" for="ship-date-${req.id}">Ship Date</label>
+                        <input type="date" id="ship-date-${req.id}" class="shipping-date-input" />
+                        <span class="shipping-date-note"></span>
+                    </div>
                     <div class="shipping-selector-label">Shipping Option</div>
                     <div class="shipping-quotes-container">
                         <div class="shipping-loading">Loading shipping options...</div>
@@ -1466,20 +1490,52 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
     // Helper to load shipping quotes
     async function loadShippingQuotes(cardEl: HTMLDivElement, requestId: number): Promise<void> {
         const container = cardEl.querySelector('.shipping-quotes-container');
+        const shipDateInput = cardEl.querySelector(`#ship-date-${requestId}`) as HTMLInputElement | null;
+        const shipDateNote = cardEl.querySelector('.shipping-date-note');
         if (!container) return;
 
-        try {
-            const quotesResponse = await fetchShippingQuotes(requestId);
-            const quotes = quotesResponse.quotes;
-            const recommendedQuote = quotes.find(q => q.recommended);
-            const recommended = recommendedQuote?.service_code || null;
+        // Store quotes for recalculation
+        let currentQuotes: ShippingQuote[] = [];
+        let currentShipDate: Date | null = null;
 
-            if (quotes.length === 0) {
-                container.innerHTML = '<div class="shipping-no-quotes">No shipping options available</div>';
-                return;
+        // Helper to calculate estimated delivery from ship date + transit days
+        function calculateEstimatedDelivery(shipDate: Date, transitDays: number): Date {
+            const delivery = new Date(shipDate);
+            let daysAdded = 0;
+            while (daysAdded < transitDays) {
+                delivery.setDate(delivery.getDate() + 1);
+                // Skip weekends (0 = Sunday, 6 = Saturday)
+                if (delivery.getDay() !== 0 && delivery.getDay() !== 6) {
+                    daysAdded++;
+                }
+            }
+            return delivery;
+        }
+
+        // Helper to check if date is weekend
+        function isWeekend(date: Date): boolean {
+            const day = date.getDay();
+            return day === 0 || day === 6;
+        }
+
+        // Helper to render quotes with current ship date
+        function renderQuotes(): void {
+            if (!currentShipDate || currentQuotes.length === 0 || !container) return;
+
+            // Update weekend warning
+            if (shipDateNote) {
+                if (isWeekend(currentShipDate)) {
+                    shipDateNote.textContent = '⚠️ Selected date is a weekend';
+                    shipDateNote.className = 'shipping-date-note weekend-warning';
+                } else {
+                    shipDateNote.textContent = '';
+                    shipDateNote.className = 'shipping-date-note';
+                }
             }
 
-            container.innerHTML = quotes.map(quote => `
+            container.innerHTML = currentQuotes.map(quote => {
+                const estimatedDelivery = calculateEstimatedDelivery(currentShipDate!, quote.transit_days);
+                return `
                 <label class="shipping-quote-option ${quote.recommended ? 'recommended' : ''}" data-service-code="${quote.service_code}">
                     <input type="radio" name="shipping-${requestId}" value="${quote.service_code}" ${quote.recommended ? 'checked' : ''}>
                     <div class="shipping-quote-details">
@@ -1488,32 +1544,102 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
                     </div>
                     <div class="shipping-quote-meta">
                         <span class="shipping-quote-cost">$${parseFloat(quote.total_cost).toFixed(2)}</span>
-                        ${quote.estimated_delivery ? `<span class="shipping-quote-delivery">Est. ${new Date(quote.estimated_delivery).toLocaleDateString()}</span>` : ''}
-                        ${quote.transit_days ? `<span class="shipping-quote-transit">${quote.transit_days} business day${quote.transit_days > 1 ? 's' : ''}</span>` : ''}
+                        <span class="shipping-quote-delivery">Est. ${estimatedDelivery.toLocaleDateString()}</span>
+                        <span class="shipping-quote-transit">${quote.transit_days} business day${quote.transit_days > 1 ? 's' : ''}</span>
                     </div>
                 </label>
-            `).join('');
+            `}).join('');
 
-            // Pre-select recommended option
-            if (recommended) {
-                selectedServiceCode = recommended;
-                if (approveBtn) approveBtn.disabled = false;
-                updateSelectedInfo(cardEl, quotes.find(q => q.service_code === recommended)!);
-            }
-
-            // Handle shipping option selection
+            // Re-attach event listeners
             container.querySelectorAll('input[type="radio"]').forEach(radio => {
                 radio.addEventListener('change', (e) => {
                     const target = e.target as HTMLInputElement;
                     selectedServiceCode = target.value;
                     if (approveBtn) approveBtn.disabled = false;
-                    const quote = quotes.find(q => q.service_code === target.value);
-                    if (quote) updateSelectedInfo(cardEl, quote);
+                    const quote = currentQuotes.find(q => q.service_code === target.value);
+                    if (quote && currentShipDate) {
+                        updateSelectedInfoWithDate(cardEl, quote, currentShipDate);
+                    }
                 });
             });
+
+            // Update selected info if we have a selection
+            if (selectedServiceCode) {
+                const selectedQuote = currentQuotes.find(q => q.service_code === selectedServiceCode);
+                if (selectedQuote) {
+                    updateSelectedInfoWithDate(cardEl, selectedQuote, currentShipDate!);
+                }
+            }
+        }
+
+        try {
+            const quotesResponse = await fetchShippingQuotes(requestId);
+            currentQuotes = quotesResponse.quotes;
+            const recommendedQuote = currentQuotes.find(q => q.recommended);
+            const recommended = recommendedQuote?.service_code || null;
+
+            if (currentQuotes.length === 0) {
+                container.innerHTML = '<div class="shipping-no-quotes">No shipping options available</div>';
+                return;
+            }
+
+            // Set default ship date from recommended quote's ship_by_date
+            // Source has full authority - no date restrictions
+            if (shipDateInput && recommendedQuote?.ship_by_date) {
+                shipDateInput.value = recommendedQuote.ship_by_date;
+                currentShipDate = new Date(recommendedQuote.ship_by_date + 'T00:00:00');
+            }
+
+            // Initial render
+            renderQuotes();
+
+            // Pre-select recommended option
+            if (recommended) {
+                selectedServiceCode = recommended;
+                if (approveBtn) approveBtn.disabled = false;
+                if (currentShipDate) {
+                    updateSelectedInfoWithDate(cardEl, recommendedQuote!, currentShipDate);
+                }
+            }
+
+            // Handle ship date change
+            shipDateInput?.addEventListener('change', () => {
+                if (shipDateInput.value) {
+                    currentShipDate = new Date(shipDateInput.value + 'T00:00:00');
+                    renderQuotes();
+                }
+            });
+
         } catch (error) {
             console.error('Failed to load shipping quotes:', error);
             container.innerHTML = '<div class="shipping-error">Failed to load shipping options</div>';
+        }
+    }
+
+    // Helper to update selected shipping info with custom ship date
+    function updateSelectedInfoWithDate(cardEl: HTMLDivElement, quote: ShippingQuote, shipDate: Date): void {
+        const infoEl = cardEl.querySelector('.shipping-selected-info');
+        if (!infoEl) return;
+
+        // Calculate estimated delivery
+        const delivery = new Date(shipDate);
+        let daysAdded = 0;
+        while (daysAdded < quote.transit_days) {
+            delivery.setDate(delivery.getDate() + 1);
+            if (delivery.getDay() !== 0 && delivery.getDay() !== 6) {
+                daysAdded++;
+            }
+        }
+
+        infoEl.classList.remove('hidden');
+        const serviceEl = infoEl.querySelector('.shipping-selected-service');
+        const costEl = infoEl.querySelector('.shipping-selected-cost');
+        const deliveryEl = infoEl.querySelector('.shipping-selected-delivery');
+
+        if (serviceEl) serviceEl.textContent = quote.service_name;
+        if (costEl) costEl.textContent = `$${parseFloat(quote.total_cost).toFixed(2)}`;
+        if (deliveryEl) {
+            deliveryEl.textContent = `Est. delivery: ${delivery.toLocaleDateString()}`;
         }
     }
 

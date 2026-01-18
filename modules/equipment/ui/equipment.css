@@ -1573,6 +1573,22 @@ body {
     font-size: 14px;
 }
 
+.chain-transfer-warning {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: #0c5460;
+    background: #d1ecf1;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: help;
+}
+
+.chain-transfer-icon {
+    font-size: 14px;
+}
+
 .approval-card-body {
     display: none;
     padding: 16px;
@@ -1629,6 +1645,16 @@ body {
 .stock-insufficient {
     color: #dc3545;
     font-weight: 600;
+}
+
+.stock-partial-warning {
+    display: block;
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.row-insufficient {
+    background: #fff5f5;
 }
 
 .approval-notes {
@@ -2006,6 +2032,23 @@ body {
     color: #721c24;
 }
 
+.ship-by-warning-text {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.ship-by-warning-text.ship-by-urgent {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.ship-by-warning-text.ship-by-overdue {
+    background: #f8d7da;
+    color: #721c24;
+}
+
 /* Tracking Badge (in request card header) */
 .tracking-badge {
     display: flex;
@@ -2031,6 +2074,49 @@ body {
     font-weight: 600;
     color: #555;
     margin-bottom: 12px;
+}
+
+/* Ship Date Section */
+.shipping-date-section {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.shipping-date-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #555;
+    white-space: nowrap;
+}
+
+.shipping-date-input {
+    padding: 6px 10px;
+    font-size: 13px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: white;
+}
+
+.shipping-date-input:focus {
+    border-color: #1976d2;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.2);
+}
+
+.shipping-date-note {
+    font-size: 12px;
+    color: #666;
+}
+
+.shipping-date-note.weekend-warning {
+    color: #856404;
+    background: #fff3cd;
+    padding: 4px 8px;
+    border-radius: 4px;
 }
 
 .shipping-quotes-container {
