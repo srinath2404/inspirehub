@@ -10,6 +10,7 @@ import { initFileLogger, mainLog, logRendererError, logRendererConsole, getLogFi
 import { addLog, getLogs, getLogsForBugSpray, hasErrorLogs, clearLogs, getSources, LogLevel, LogEntry } from './shell-logger';
 import { moduleRegistry } from './module-registry';
 import { MenuBuilder, createMenuBuilder } from './menu-builder';
+import { startDevServer, stopDevServer } from './dev-server';
 
 let mainWindow: BrowserWindow | null = null;
 let bugReporter: BugReporter | null = null;
@@ -100,9 +101,12 @@ function createWindow(): void {
         // Output ALL console messages using logger for debugging
         mainLog.debug(`[Renderer ${levelName}] [${sourceName}:${line}] ${message}`);
 
-        // Log warnings and errors to file
+        // Log warnings and errors to file and shell-logger
         if (level >= 2) {
             logRendererConsole('renderer', levelName, message, [{ line, sourceId }]);
+            // Also add to shell-logger for /api/dev/errors endpoint
+            const shellLevel = level === 3 ? 'error' : 'warn';
+            addLog('renderer', shellLevel, `[${sourceName}:${line}] ${message}`);
         }
     });
 
@@ -715,6 +719,9 @@ app.whenReady().then(async () => {
     createWindow();
     initMenuBuilder();
     setupBackendEventListeners();
+
+    // Start dev server for real-time error monitoring (only in dev mode)
+    startDevServer();
 });
 
 // Register activate handler at module level (not inside whenReady to avoid duplicate registrations)
@@ -743,6 +750,7 @@ app.on('will-quit', async (event) => {
     isCleaningUp = true;
     console.log('Stopping backends...');
     cleanupBackendEventListeners();
+    stopDevServer();
     // Stop both backends in parallel
     await Promise.all([
         stopPythonBackend(),
