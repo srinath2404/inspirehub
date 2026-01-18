@@ -1975,3 +1975,359 @@ body {
     color: #999;
     margin-top: 8px;
 }
+
+/* ============================================================
+   Shipping UI Styles
+   ============================================================ */
+
+/* Ship By Date Badge */
+.ship-by-date {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: #e3f2fd;
+    color: #1976d2;
+}
+
+.ship-by-icon {
+    font-size: 14px;
+}
+
+.ship-by-date.ship-by-urgent {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.ship-by-date.ship-by-overdue {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+/* Tracking Badge (in request card header) */
+.tracking-badge {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #e8f5e9;
+    color: #388e3c;
+}
+
+/* Shipping Selector (in approval card) */
+.shipping-selector {
+    margin-bottom: 16px;
+    padding: 16px;
+    background: #f8f9fa;
+    border-radius: 8px;
+}
+
+.shipping-selector-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #555;
+    margin-bottom: 12px;
+}
+
+.shipping-quotes-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.shipping-loading,
+.shipping-error,
+.shipping-no-quotes {
+    padding: 12px;
+    text-align: center;
+    color: #666;
+    font-size: 13px;
+}
+
+.shipping-error {
+    color: #dc3545;
+    background: #f8d7da;
+    border-radius: 6px;
+}
+
+/* Shipping Quote Options */
+.shipping-quote-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: white;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.shipping-quote-option:hover {
+    border-color: #0066cc;
+    background: #f0f7ff;
+}
+
+.shipping-quote-option input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+
+.shipping-quote-option input[type="radio"]:checked ~ .shipping-quote-details,
+.shipping-quote-option:has(input[type="radio"]:checked) {
+    border-color: #0066cc;
+    background: #e3f2fd;
+}
+
+.shipping-quote-option.recommended {
+    border-color: #28a745;
+    background: #f0fff0;
+}
+
+.shipping-quote-option.recommended:hover {
+    border-color: #218838;
+}
+
+.shipping-quote-details {
+    flex: 1;
+}
+
+.shipping-quote-service {
+    font-weight: 500;
+    font-size: 14px;
+    color: #333;
+}
+
+.shipping-quote-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    background: #28a745;
+    color: white;
+    border-radius: 4px;
+}
+
+.shipping-quote-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.shipping-quote-cost {
+    font-weight: 600;
+    font-size: 14px;
+    color: #333;
+}
+
+.shipping-quote-delivery,
+.shipping-quote-transit {
+    font-size: 12px;
+    color: #666;
+}
+
+/* Selected Shipping Info Summary */
+.shipping-selected-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #e8f5e9;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.shipping-selected-info.hidden {
+    display: none;
+}
+
+.shipping-selected-service {
+    font-weight: 600;
+    color: #333;
+}
+
+.shipping-selected-cost {
+    font-weight: 500;
+    color: #28a745;
+}
+
+.shipping-selected-delivery {
+    color: #666;
+}
+
+/* ============================================================
+   Tracking Section Styles
+   ============================================================ */
+
+.tracking-section {
+    margin-top: 16px;
+    padding: 16px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    border: 1px solid #e0e0e0;
+}
+
+.tracking-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.tracking-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #555;
+    text-transform: uppercase;
+}
+
+.tracking-number-link {
+    font-family: 'SF Mono', Monaco, monospace;
+    font-size: 13px;
+    color: #1976d2;
+    text-decoration: none;
+}
+
+.tracking-number-link:hover {
+    text-decoration: underline;
+}
+
+.tracking-content {
+    min-height: 60px;
+}
+
+.tracking-loading,
+.tracking-error,
+.tracking-no-events {
+    padding: 20px;
+    text-align: center;
+    color: #666;
+    font-size: 13px;
+}
+
+.tracking-error {
+    color: #dc3545;
+}
+
+/* Tracking Status Display */
+.tracking-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: white;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+
+.tracking-status-icon {
+    font-size: 24px;
+}
+
+.tracking-status-text {
+    font-weight: 600;
+    font-size: 15px;
+    color: #333;
+}
+
+.tracking-eta,
+.tracking-delivered {
+    font-size: 13px;
+    color: #666;
+    margin-left: auto;
+}
+
+.tracking-delivered {
+    color: #28a745;
+    font-weight: 500;
+}
+
+/* Tracking Timeline */
+.tracking-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+    padding-left: 20px;
+}
+
+.tracking-timeline::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 12px;
+    bottom: 12px;
+    width: 2px;
+    background: #e0e0e0;
+}
+
+.tracking-event {
+    position: relative;
+    padding: 8px 0 8px 16px;
+    font-size: 13px;
+}
+
+.tracking-event::before {
+    content: '';
+    position: absolute;
+    left: -14px;
+    top: 14px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ccc;
+    border: 2px solid #f8f9fa;
+}
+
+.tracking-event.latest::before {
+    background: #28a745;
+    width: 10px;
+    height: 10px;
+    left: -15px;
+    top: 13px;
+}
+
+.tracking-event-time {
+    font-size: 11px;
+    color: #888;
+    margin-bottom: 2px;
+}
+
+.tracking-event-details {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2px;
+}
+
+.tracking-event-status {
+    font-weight: 500;
+    color: #333;
+}
+
+.tracking-event-location {
+    font-size: 12px;
+    color: #666;
+}
+
+.tracking-event-desc {
+    font-size: 12px;
+    color: #666;
+}
+
+.tracking-more {
+    padding: 8px 0;
+    text-align: center;
+    font-size: 12px;
+    color: #1976d2;
+    cursor: pointer;
+}

@@ -140,12 +140,52 @@ interface RequestResponse {
     reviewed_by_user_id: string | null;
     denial_reason: string | null;
     notes: string | null;
+    // Shipping fields
+    ship_by_date: string | null;
+    tracking_number: string | null;
+    shipping_service_code: string | null;
+    shipping_cost: number | null;
+    shipped_at: string | null;
 }
 
 interface RequestDetail extends RequestResponse {
     requesting_location: Location | null;
     source_location: Location | null;
     lines: RequestLineResponse[];
+}
+
+// Shipping interfaces
+interface ShippingQuote {
+    service_code: string;
+    service_name: string;
+    total_charge: number;
+    currency: string;
+    estimated_delivery: string | null;
+    business_days_in_transit: number | null;
+    guaranteed: boolean;
+}
+
+interface ShippingQuotesResponse {
+    request_id: number;
+    quotes: ShippingQuote[];
+    recommended_service: string | null;
+}
+
+interface TrackingEvent {
+    timestamp: string;
+    status: string;
+    description: string;
+    location: string | null;
+}
+
+interface TrackingResponse {
+    request_id: number;
+    tracking_number: string;
+    carrier: string;
+    status: string;
+    estimated_delivery: string | null;
+    delivered_at: string | null;
+    events: TrackingEvent[];
 }
 
 interface BranchConfig {
@@ -428,6 +468,37 @@ async function denyRequest(requestId: number, reason: string): Promise<void> {
         const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
         throw new Error(error.detail || `Failed to deny request: ${response.status}`);
     }
+}
+
+async function fetchShippingQuotes(requestId: number): Promise<ShippingQuotesResponse> {
+    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/shipping/quotes`);
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(error.detail || `Failed to fetch shipping quotes: ${response.status}`);
+    }
+    return response.json();
+}
+
+async function selectShipping(requestId: number, serviceCode: string): Promise<RequestResponse> {
+    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/shipping/select`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ service_code: serviceCode })
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(error.detail || `Failed to select shipping: ${response.status}`);
+    }
+    return response.json();
+}
+
+async function fetchTracking(requestId: number): Promise<TrackingResponse> {
+    const response = await fetch(`${getBackendUrl()}/api/requests/${requestId}/shipping/tracking`);
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(error.detail || `Failed to fetch tracking: ${response.status}`);
+    }
+    return response.json();
 }
 
 // ============================================================
@@ -966,6 +1037,45 @@ function renderRequestCard(req: RequestDetail): HTMLDivElement {
         .join(', ');
     const moreItems = req.lines.length > 2 ? ` +${req.lines.length - 2} more` : '';
 
+    // Build shipping info rows
+    let shippingInfoHtml = '';
+    if (req.ship_by_date) {
+        shippingInfoHtml += `
+            <div class="request-info-item">
+                <span class="request-info-label">Ship By</span>
+                <span class="request-info-value">${new Date(req.ship_by_date).toLocaleDateString()}</span>
+            </div>
+        `;
+    }
+    if (req.shipping_service_code || req.shipping_cost) {
+        const shippingDisplay = req.shipping_service_code || '';
+        const costDisplay = req.shipping_cost ? `$${req.shipping_cost.toFixed(2)}` : '';
+        const separator = shippingDisplay && costDisplay ? ' - ' : '';
+        shippingInfoHtml += `
+            <div class="request-info-item">
+                <span class="request-info-label">Shipping</span>
+                <span class="request-info-value">${escapeHtml(shippingDisplay)}${separator}${costDisplay}</span>
+            </div>
+        `;
+    }
+
+    // Build tracking section HTML
+    const hasTracking = !!req.tracking_number;
+    const trackingHtml = hasTracking ? `
+        <div class="tracking-section">
+            <div class="tracking-header">
+                <span class="tracking-label">Tracking</span>
+                <a href="https://www.ups.com/track?tracknum=${encodeURIComponent(req.tracking_number!)}"
+                   target="_blank" rel="noopener noreferrer" class="tracking-number-link">
+                    ${escapeHtml(req.tracking_number!)}
+                </a>
+            </div>
+            <div class="tracking-content">
+                <div class="tracking-loading">Loading tracking info...</div>
+            </div>
+        </div>
+    ` : '';
+
     card.innerHTML = `
         <div class="request-card-header">
             <div class="request-card-left">
@@ -978,6 +1088,7 @@ function renderRequestCard(req: RequestDetail): HTMLDivElement {
             </div>
             <div class="request-card-right">
                 <span class="status-badge ${statusClass}">${escapeHtml(req.status)}</span>
+                ${hasTracking ? '<span class="tracking-badge">📦 Tracking</span>' : ''}
                 <span class="expand-icon">&#9660;</span>
             </div>
         </div>
@@ -1005,6 +1116,7 @@ function renderRequestCard(req: RequestDetail): HTMLDivElement {
                     <span class="request-info-value">${new Date(req.reviewed_at).toLocaleDateString()}</span>
                 </div>
                 ` : ''}
+                ${shippingInfoHtml}
             </div>
 
             <div class="request-items-section">
@@ -1039,14 +1151,75 @@ function renderRequestCard(req: RequestDetail): HTMLDivElement {
                 <div class="denial-reason-text">${escapeHtml(req.denial_reason)}</div>
             </div>
             ` : ''}
+
+            ${trackingHtml}
         </div>
     `;
 
+    // Track whether tracking has been loaded
+    let trackingLoaded = false;
+
     // Toggle expansion on header click
     const header = card.querySelector('.request-card-header');
-    header?.addEventListener('click', () => {
+    header?.addEventListener('click', async () => {
+        const wasExpanded = card.classList.contains('expanded');
         card.classList.toggle('expanded');
+
+        // Fetch tracking data on first expand if tracking exists
+        if (!wasExpanded && !trackingLoaded && hasTracking) {
+            trackingLoaded = true;
+            await loadTrackingInfo(card, req.id);
+        }
     });
+
+    // Helper to load tracking info
+    async function loadTrackingInfo(cardEl: HTMLDivElement, requestId: number): Promise<void> {
+        const container = cardEl.querySelector('.tracking-content');
+        if (!container) return;
+
+        try {
+            const tracking = await fetchTracking(requestId);
+
+            const statusIcon = tracking.status === 'Delivered' ? '✅' :
+                              tracking.status === 'In Transit' ? '🚚' :
+                              tracking.status === 'Out for Delivery' ? '📬' : '📦';
+
+            container.innerHTML = `
+                <div class="tracking-status">
+                    <span class="tracking-status-icon">${statusIcon}</span>
+                    <span class="tracking-status-text">${escapeHtml(tracking.status)}</span>
+                    ${tracking.estimated_delivery && !tracking.delivered_at ? `
+                        <span class="tracking-eta">Est. ${new Date(tracking.estimated_delivery).toLocaleDateString()}</span>
+                    ` : ''}
+                    ${tracking.delivered_at ? `
+                        <span class="tracking-delivered">Delivered ${new Date(tracking.delivered_at).toLocaleDateString()}</span>
+                    ` : ''}
+                </div>
+                ${tracking.events.length > 0 ? `
+                    <div class="tracking-timeline">
+                        ${tracking.events.slice(0, 5).map((event, idx) => `
+                            <div class="tracking-event ${idx === 0 ? 'latest' : ''}">
+                                <div class="tracking-event-time">
+                                    ${new Date(event.timestamp).toLocaleDateString()} ${new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </div>
+                                <div class="tracking-event-details">
+                                    <span class="tracking-event-status">${escapeHtml(event.status)}</span>
+                                    ${event.location ? `<span class="tracking-event-location">${escapeHtml(event.location)}</span>` : ''}
+                                </div>
+                                <div class="tracking-event-desc">${escapeHtml(event.description)}</div>
+                            </div>
+                        `).join('')}
+                        ${tracking.events.length > 5 ? `
+                            <div class="tracking-more">+ ${tracking.events.length - 5} more events</div>
+                        ` : ''}
+                    </div>
+                ` : '<div class="tracking-no-events">No tracking events yet</div>'}
+            `;
+        } catch (error) {
+            console.error('Failed to load tracking:', error);
+            container.innerHTML = '<div class="tracking-error">Failed to load tracking info</div>';
+        }
+    }
 
     return card;
 }
@@ -1138,6 +1311,29 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
 
     const isPending = req.status === 'Submitted';
 
+    // Calculate ship-by date urgency
+    let shipByHtml = '';
+    let shipByWarningClass = '';
+    if (req.ship_by_date) {
+        const shipByDate = new Date(req.ship_by_date);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const daysUntil = Math.ceil((shipByDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+        if (daysUntil < 0) {
+            shipByWarningClass = 'ship-by-overdue';
+        } else if (daysUntil <= 2) {
+            shipByWarningClass = 'ship-by-urgent';
+        }
+
+        shipByHtml = `
+            <div class="ship-by-date ${shipByWarningClass}">
+                <span class="ship-by-icon">📦</span>
+                <span>Ship by ${shipByDate.toLocaleDateString()}</span>
+            </div>
+        `;
+    }
+
     card.innerHTML = `
         <div class="approval-card-header">
             <div class="approval-card-left">
@@ -1154,6 +1350,7 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
             </div>
             <div class="approval-card-right">
                 <span class="approval-item-count">${itemCount} item${itemCount !== 1 ? 's' : ''}</span>
+                ${shipByHtml}
                 ${hasStockWarning ? `
                     <div class="stock-warning">
                         <span class="stock-warning-icon">⚠️</span>
@@ -1199,25 +1396,57 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
             ` : ''}
 
             ${isPending ? `
+                <div class="shipping-selector" data-request-id="${req.id}">
+                    <div class="shipping-selector-label">Shipping Option</div>
+                    <div class="shipping-quotes-container">
+                        <div class="shipping-loading">Loading shipping options...</div>
+                    </div>
+                    <div class="shipping-selected-info hidden">
+                        <span class="shipping-selected-service"></span>
+                        <span class="shipping-selected-cost"></span>
+                        <span class="shipping-selected-delivery"></span>
+                    </div>
+                </div>
                 <div class="approval-actions">
                     <button class="btn btn-deny deny-btn" data-request-id="${req.id}">Deny</button>
-                    <button class="btn btn-approve approve-btn" data-request-id="${req.id}">Approve</button>
+                    <button class="btn btn-approve approve-btn" data-request-id="${req.id}" disabled>Approve</button>
                 </div>
             ` : ''}
         </div>
     `;
 
+    // Track shipping state for this card
+    let quotesLoaded = false;
+    let selectedServiceCode: string | null = null;
+
     // Toggle expansion on header click
     const header = card.querySelector('.approval-card-header');
-    header?.addEventListener('click', () => {
+    header?.addEventListener('click', async () => {
+        const wasExpanded = card.classList.contains('expanded');
         card.classList.toggle('expanded');
+
+        // Fetch shipping quotes on first expand
+        if (!wasExpanded && !quotesLoaded && isPending) {
+            quotesLoaded = true;
+            await loadShippingQuotes(card, req.id);
+        }
     });
 
     // Approve button handler
-    const approveBtn = card.querySelector('.approve-btn');
+    const approveBtn = card.querySelector('.approve-btn') as HTMLButtonElement | null;
     approveBtn?.addEventListener('click', async (e) => {
         e.stopPropagation();
-        await handleApprove(req.id);
+        if (selectedServiceCode) {
+            try {
+                // Select shipping first
+                await selectShipping(req.id, selectedServiceCode);
+                // Then approve
+                await handleApprove(req.id);
+            } catch (error) {
+                console.error('Failed to approve with shipping:', error);
+                alert('Failed to process approval. Please try again.');
+            }
+        }
     });
 
     // Deny button handler
@@ -1226,6 +1455,76 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
         e.stopPropagation();
         openDenialModal(req.id);
     });
+
+    // Helper to load shipping quotes
+    async function loadShippingQuotes(cardEl: HTMLDivElement, requestId: number): Promise<void> {
+        const container = cardEl.querySelector('.shipping-quotes-container');
+        if (!container) return;
+
+        try {
+            const quotesResponse = await fetchShippingQuotes(requestId);
+            const quotes = quotesResponse.quotes;
+            const recommended = quotesResponse.recommended_service;
+
+            if (quotes.length === 0) {
+                container.innerHTML = '<div class="shipping-no-quotes">No shipping options available</div>';
+                return;
+            }
+
+            container.innerHTML = quotes.map(quote => `
+                <label class="shipping-quote-option ${quote.service_code === recommended ? 'recommended' : ''}" data-service-code="${quote.service_code}">
+                    <input type="radio" name="shipping-${requestId}" value="${quote.service_code}" ${quote.service_code === recommended ? 'checked' : ''}>
+                    <div class="shipping-quote-details">
+                        <span class="shipping-quote-service">${escapeHtml(quote.service_name)}</span>
+                        ${quote.guaranteed ? '<span class="shipping-quote-badge">Guaranteed</span>' : ''}
+                    </div>
+                    <div class="shipping-quote-meta">
+                        <span class="shipping-quote-cost">$${quote.total_charge.toFixed(2)}</span>
+                        ${quote.estimated_delivery ? `<span class="shipping-quote-delivery">Est. ${new Date(quote.estimated_delivery).toLocaleDateString()}</span>` : ''}
+                        ${quote.business_days_in_transit ? `<span class="shipping-quote-transit">${quote.business_days_in_transit} business day${quote.business_days_in_transit > 1 ? 's' : ''}</span>` : ''}
+                    </div>
+                </label>
+            `).join('');
+
+            // Pre-select recommended option
+            if (recommended) {
+                selectedServiceCode = recommended;
+                if (approveBtn) approveBtn.disabled = false;
+                updateSelectedInfo(cardEl, quotes.find(q => q.service_code === recommended)!);
+            }
+
+            // Handle shipping option selection
+            container.querySelectorAll('input[type="radio"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    const target = e.target as HTMLInputElement;
+                    selectedServiceCode = target.value;
+                    if (approveBtn) approveBtn.disabled = false;
+                    const quote = quotes.find(q => q.service_code === target.value);
+                    if (quote) updateSelectedInfo(cardEl, quote);
+                });
+            });
+        } catch (error) {
+            console.error('Failed to load shipping quotes:', error);
+            container.innerHTML = '<div class="shipping-error">Failed to load shipping options</div>';
+        }
+    }
+
+    // Helper to update selected shipping info display
+    function updateSelectedInfo(cardEl: HTMLDivElement, quote: ShippingQuote): void {
+        const infoEl = cardEl.querySelector('.shipping-selected-info');
+        if (!infoEl) return;
+
+        infoEl.classList.remove('hidden');
+        const serviceEl = infoEl.querySelector('.shipping-selected-service');
+        const costEl = infoEl.querySelector('.shipping-selected-cost');
+        const deliveryEl = infoEl.querySelector('.shipping-selected-delivery');
+
+        if (serviceEl) serviceEl.textContent = quote.service_name;
+        if (costEl) costEl.textContent = `$${quote.total_charge.toFixed(2)}`;
+        if (deliveryEl && quote.estimated_delivery) {
+            deliveryEl.textContent = `Est. delivery: ${new Date(quote.estimated_delivery).toLocaleDateString()}`;
+        }
+    }
 
     return card;
 }
