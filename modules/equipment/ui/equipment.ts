@@ -424,8 +424,34 @@ async function createRequest(request: RequestCreate): Promise<void> {
 }
 
 async function fetchMyRequests(): Promise<RequestDetail[]> {
-    // Fetch all requests - in a real app, would filter by user/location
-    const response = await fetch(getBackendUrl() + '/api/requests');
+    if (!currentBranch) {
+        return [];
+    }
+    // Fetch only requests made BY this location
+    const response = await fetch(`${getBackendUrl()}/api/requests?requesting_location_id=${currentBranch.locationId}`);
+    if (!response.ok) {
+        throw new Error(`Failed to fetch requests: ${response.status}`);
+    }
+    const requests: RequestResponse[] = await response.json();
+
+    // Fetch full details for each request
+    const details: RequestDetail[] = [];
+    for (const req of requests) {
+        try {
+            const detailResponse = await fetch(`${getBackendUrl()}/api/requests/${req.id}`);
+            if (detailResponse.ok) {
+                details.push(await detailResponse.json());
+            }
+        } catch (error) {
+            console.warn(`Failed to fetch details for request ${req.id}:`, error);
+        }
+    }
+    return details;
+}
+
+async function fetchAllRequests(): Promise<RequestDetail[]> {
+    // Fetch all requests (for warehouse/admin view)
+    const response = await fetch(`${getBackendUrl()}/api/requests`);
     if (!response.ok) {
         throw new Error(`Failed to fetch requests: ${response.status}`);
     }
@@ -676,7 +702,7 @@ async function updateBadgeCounts(): Promise<void> {
     if (currentBranch.isWarehouse) {
         // Count pending approvals for warehouse
         try {
-            const allRequests = await fetchMyRequests();
+            const allRequests = await fetchAllRequests();
             const pendingCount = allRequests.filter((r: RequestDetail) => r.status === 'Submitted').length;
             if (approvalsBadge) {
                 approvalsBadge.textContent = String(pendingCount);
@@ -1242,7 +1268,7 @@ async function loadApprovals(): Promise<void> {
     approvalQueue.appendChild(approvalsLoadingState);
 
     try {
-        approvalRequests = await fetchMyRequests(); // Reuse - gets all requests with details
+        approvalRequests = await fetchAllRequests(); // Warehouse sees all requests
         approvalsLoadingState.classList.add('hidden');
         renderApprovals();
     } catch (error) {
