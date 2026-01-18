@@ -98,15 +98,15 @@ function setupUI(): void {
     if (isDev) {
         modeBadge.classList.add('dev');
         modeBadge.querySelector('.mode-text')!.textContent = 'Dev Mode';
-        devTabs.style.display = 'flex';
-        devFilters.style.display = 'flex';
-        userInfoPanel.style.display = 'none';
+        devTabs.classList.remove('hidden');
+        devFilters.classList.remove('hidden');
+        userInfoPanel.classList.add('hidden');
     } else {
         modeBadge.classList.add('user');
         modeBadge.querySelector('.mode-text')!.textContent = 'User View';
-        devTabs.style.display = 'none';
-        devFilters.style.display = 'none';
-        userInfoPanel.style.display = 'flex';
+        devTabs.classList.add('hidden');
+        devFilters.classList.add('hidden');
+        userInfoPanel.classList.remove('hidden');
     }
 }
 
@@ -205,7 +205,7 @@ function showPrompt(title: string, placeholder?: string): Promise<string | null>
         promptTitle.textContent = title;
         promptInput.value = '';
         promptInput.placeholder = placeholder || '';
-        promptModal.style.display = 'flex';
+        promptModal.classList.add('active');
         promptInput.focus();
     });
 }
@@ -214,7 +214,7 @@ function showPrompt(title: string, placeholder?: string): Promise<string | null>
  * Hide prompt dialog and resolve with value
  */
 function hidePrompt(value: string | null): void {
-    promptModal.style.display = 'none';
+    promptModal.classList.remove('active');
     if (promptResolve) {
         promptResolve(value);
         promptResolve = null;
