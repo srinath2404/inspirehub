@@ -1899,6 +1899,22 @@ body {
     margin-bottom: 4px;
 }
 
+/* Denial variant for transfer-notes (amber/warning style) */
+.transfer-notes.transfer-notes-denial {
+    background: #fff3cd;
+}
+
+.transfer-notes-denial .transfer-notes-label {
+    color: #856404;
+}
+
+/* Utility: flex row with centered items and gap */
+.flex-row-center {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 .transfer-actions {
     display: flex;
     gap: 12px;

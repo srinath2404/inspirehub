@@ -1015,7 +1015,7 @@ function renderRequestCard(req: RequestDetail): HTMLDivElement {
                             <div>
                                 <span class="request-item-name">${escapeHtml(line.equipment_type?.name ?? `Type #${line.equipment_type_id}`)}</span>
                             </div>
-                            <div style="display: flex; align-items: center; gap: 10px;">
+                            <div class="flex-row-center">
                                 <span class="request-item-qty">x${line.quantity}</span>
                                 <span class="request-item-status ${line.assigned_item_id ? 'assigned' : 'pending'}">
                                     ${line.assigned_item_id ? 'Assigned' : 'Pending'}
@@ -1472,8 +1472,8 @@ function renderTransferCard(req: RequestDetail): HTMLDivElement {
                 </div>
             ` : ''}
             ${req.status === 'Denied' && req.denial_reason ? `
-                <div class="transfer-notes" style="background: #fff3cd;">
-                    <div class="transfer-notes-label" style="color: #856404;">Denial Reason:</div>
+                <div class="transfer-notes transfer-notes-denial">
+                    <div class="transfer-notes-label">Denial Reason:</div>
                     <div>${req.denial_reason}</div>
                 </div>
             ` : ''}
