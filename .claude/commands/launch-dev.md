@@ -9,20 +9,15 @@ Start the app and monitor logs. Always run these together.
 
 ## Workflow
 
-### 1. Check if already running (GATE - do not proceed if running)
+### 1. Kill any existing instances
 
 ```bash
-# Check for running processes (case-insensitive, match actual paths)
-pgrep -if "Electron.*inspirehub" && echo "ELECTRON_RUNNING=true"
-pgrep -f "backend.py" && echo "BACKEND_RUNNING=true"
-pgrep -f "api.py" && echo "API_RUNNING=true"
+# Kill any running instances (safe to run even if nothing is running)
+pkill -9 -f 'Electron.*inspirehub' 2>/dev/null
+pkill -9 -f 'backend.py' 2>/dev/null
+pkill -9 -f 'api.py' 2>/dev/null
+sleep 1
 ```
-
-**If ANY process is running:**
-- Report: "App is already running. Kill it first with: `pkill -9 -f 'Electron.*inspirehub'; pkill -9 -f 'backend.py'; pkill -9 -f 'api.py'`"
-- **STOP HERE. Do not start another instance.**
-
-**Only proceed to step 2 if NO processes are running.**
 
 ### 2. Prerequisites
 
