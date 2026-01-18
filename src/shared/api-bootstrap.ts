@@ -296,10 +296,29 @@ function createAPIProxy(): any {
     return proxy;
 }
 
+// Override console.warn/error in iframes to forward to shell-logger
+function setupConsoleForwarding(api: any): void {
+    const originalWarn = console.warn;
+    const originalError = console.error;
+
+    console.warn = function(...args: any[]) {
+        originalWarn.apply(console, args);
+        const message = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+        api.shellLog.add({ source: 'iframe', level: 'warn', message }).catch(() => {});
+    };
+
+    console.error = function(...args: any[]) {
+        originalError.apply(console, args);
+        const message = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+        api.shellLog.add({ source: 'iframe', level: 'error', message }).catch(() => {});
+    };
+}
+
 // Auto-initialize: If we're in an iframe and window.api doesn't exist, create proxy
 (function initAPIBootstrap() {
     if (isInIframe() && !(window as any).api) {
         (window as any).api = createAPIProxy();
+        setupConsoleForwarding((window as any).api);
         console.log('[API Bootstrap] Iframe API proxy initialized');
     } else if ((window as any).api) {
         console.log('[API Bootstrap] API already available (main window)');
