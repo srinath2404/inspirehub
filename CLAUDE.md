@@ -61,6 +61,39 @@ Electron menu → native file dialog → /api/load (pdf_path) → extract_prices
 - `POST /api/load` - Load PDF: `{"pdf_path": "..."}`
 - `POST /api/export` - Export: `{"updates": [...], "output_path": "..."}`
 
+## CSS/JavaScript Patterns
+
+### Element Visibility
+
+**NEVER use `element.style.display` to show/hide elements.** Always use classList:
+
+```typescript
+// CORRECT - use classList
+element.classList.add('hidden');    // hide
+element.classList.remove('hidden'); // show
+
+// WRONG - conflicts with CSS !important
+element.style.display = 'none';     // hide
+element.style.display = 'flex';     // show - BROKEN if element has .hidden class
+```
+
+**Why:** The `.hidden` class uses `display: none !important` which overrides inline styles. Mixing patterns causes elements to stay hidden even when JS tries to show them.
+
+**The one pattern:**
+```css
+.hidden {
+    display: none !important;
+}
+```
+
+**Exception:** Modal overlays use `.active` class pattern:
+```typescript
+modalOverlay.classList.add('active');    // show
+modalOverlay.classList.remove('active'); // hide
+```
+
+Check the element's CSS before toggling visibility. If it uses `.modal-overlay`, use `.active`. Everything else uses `.hidden`.
+
 ## Critical: Avoiding Visible Rectangles
 
 The PDF has background graphics. Standard redaction creates visible white rectangles. The solution requires ALL of these in `update_pdf.py`:
