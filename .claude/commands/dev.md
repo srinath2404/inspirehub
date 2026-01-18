@@ -42,49 +42,68 @@ npm run dev 2>&1 | tee /tmp/inspirehub-dev.log &
 
 ### 4. REQUIRED: Monitor startup (do not skip)
 
-**Immediately after starting, tail the log file in background:**
+**Wait for dev server to be ready, then check startup:**
 
 ```bash
-tail -f /tmp/inspirehub-dev.log &
-```
+# Wait for app to start (dev server on port 9876)
+sleep 12
 
-**Wait 10 seconds, then read logs and report:**
-
-```bash
-sleep 10 && cat /tmp/inspirehub-dev.log
+# Check backend stdout for startup status
+cat /tmp/inspirehub-dev.log | grep -E "(READY signal|backend running|Dev server running|ERROR|Exception)"
 ```
 
 **Check for:**
 - `READY signal received` - backends started
+- `Dev server running on http://127.0.0.1:9876` - error endpoint ready
 - `ERROR` or `Exception` - problems
-- `Application startup complete` - equipment backend ready
 
 **Report to user:**
 - Which backends are up (price-list port, equipment port)
-- Any errors encountered
-- 429 rate limit errors (frontend issue, not blocking)
+- Any errors in startup log
 
-### 5. REQUIRED: Read renderer console log
+### 5. REQUIRED: Check for errors via API
 
-**The Electron console log is separate from stdout. ALWAYS read it:**
+**Use the dev error endpoint (much faster than grepping files):**
 
 ```bash
-# Console log location (JSON format)
-grep -E '"level":"(ERROR|WARN)"' "$HOME/Library/Application Support/inspirehub/logs/app-$(date +%Y-%m-%d).log" | tail -30
+curl -s http://127.0.0.1:9876/api/dev/errors
 ```
 
-Report any ERROR or WARN level messages.
+**Response format:**
+```json
+{
+  "errors": [...],
+  "count": N,
+  "hasErrors": true/false,
+  "timestamp": "..."
+}
+```
+
+- If `hasErrors: true` - report the errors immediately
+- If `count > 0` - report warnings
+- If `count == 0` - app started cleanly
 
 ### 6. REQUIRED: Continue monitoring
 
-**After initial report, keep reading BOTH logs every 30 seconds:**
+**After initial report, check the error endpoint periodically:**
 
 ```bash
-# Backend stdout
-tail -50 /tmp/inspirehub-dev.log
-
-# Renderer console (errors/warnings only)
-grep -E '"level":"(ERROR|WARN)"' "$HOME/Library/Application Support/inspirehub/logs/app-$(date +%Y-%m-%d).log" | tail -20
+# Quick error check (use this instead of grepping log files)
+curl -s http://127.0.0.1:9876/api/dev/errors
 ```
 
-Report any new errors. Do not stop monitoring unless user says to stop or closes the app.
+**Check after:**
+- Any user action in the app
+- Every 30 seconds during active development
+- Whenever user reports an issue
+
+**Also available:**
+```bash
+# Errors only (no warnings)
+curl -s "http://127.0.0.1:9876/api/dev/errors?level=error"
+
+# Backend stdout (if needed for debugging)
+tail -50 /tmp/inspirehub-dev.log
+```
+
+Report any new errors immediately. Do not stop monitoring unless user says to stop or closes the app.
