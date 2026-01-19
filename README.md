@@ -4,8 +4,16 @@ Desktop application shell for Inspire Solutions. Built with Electron (TypeScript
 
 ## Features
 
-- **Price List Editor** - Edit prices in PDF price lists
-- **Equipment Request** - Submit and track internal equipment requests
+### Price List Editor
+Edit prices in PDF price lists with automatic extraction and redaction.
+
+### Equipment Request
+Internal equipment request system connecting 150+ hotel locations with a central warehouse.
+
+- **Request Workflow** - Hotels submit equipment requests with job names, need-by dates, and return dates
+- **Approval Queue** - Warehouse reviews and approves/denies requests
+- **Inventory Management** - Manage shipping profiles (dimensions, weight, packaging) for UPS integration
+- **Multi-location Support** - Branch-based configuration for hotels and warehouse roles
 
 ## Bug Reporting (Bug Spray)
 
@@ -33,12 +41,15 @@ If a similar bug has already been reported, you'll see a match and can click **"
 
 ## Development
 
-Requires Node.js 18+ and Python 3.12+.
+Requires Node.js 20+, Python 3.12+, and PostgreSQL (via Docker).
 
 ```bash
 # Install dependencies
 npm install
 uv sync
+
+# Start database
+docker compose up -d
 
 # Run in development mode
 npm run dev
@@ -51,58 +62,88 @@ npm run build:mac
 
 ```
 Electron App (TypeScript)
-├── Main Process
+├── Main Process (src/main/)
 │   ├── Window management
-│   ├── Native file dialogs
-│   ├── Menu bar
-│   └── Python backend management
+│   ├── Module registry & discovery
+│   ├── Backend manager (spawns Python processes)
+│   └── Menu bar & native dialogs
 ├── Shell (src/shell/)
-│   ├── Navigation between apps
+│   ├── Navigation between modules
 │   ├── Centralized logging
 │   └── Bug Spray UI
-└── Apps (src/apps/)
-    ├── price-list/     → Python backend (port 8080-8089)
-    ├── equipment/      → Python backend (port 8090-8099)
-    └── bugspray/       → No backend (uses shell services)
+└── Modules (modules/)
+    ├── price-list/    → PDF editing (port 8080-8089)
+    └── equipment/     → Equipment requests (port 8090-8099)
 ```
+
+Each module is self-contained with:
+- `manifest.json` - Module metadata and configuration
+- `ui/` - Frontend (HTML, CSS, TypeScript)
+- `backend/` - Python API server (FastAPI)
 
 ## Project Structure
 
 ```
 inspirehub/
 ├── src/
-│   ├── main/               # Electron main process
+│   ├── main/                  # Electron main process
 │   │   ├── main.ts
 │   │   ├── preload.ts
-│   │   └── python-bridge.ts
-│   ├── shell/              # App shell (navigation, logging)
-│   │   ├── shell.html
-│   │   └── shell.ts
-│   ├── apps/               # Individual apps (iframes)
-│   │   ├── price-list/
-│   │   ├── equipment/
-│   │   └── bugspray/
-│   └── shared/             # Shared utilities
-├── python/                 # Python backends
-│   ├── shared/             # Shared Python utilities
-│   ├── price_list/         # Price List backend
-│   │   ├── backend.py
-│   │   ├── extract_prices.py
-│   │   └── update_pdf.py
-│   └── equipment/          # Equipment backend
-│       ├── api.py
-│       ├── models.py
-│       └── database.py
+│   │   ├── module-registry.ts # Module discovery
+│   │   └── backend-manager.ts # Python process management
+│   ├── shell/                 # App shell (navigation, logging)
+│   │   ├── shell.ts
+│   │   └── bug-report-modal.ts
+│   └── shared/                # Shared utilities
+│       ├── utils.ts
+│       └── logger.ts
+├── modules/                   # Independent modules
+│   ├── price-list/
+│   │   ├── manifest.json
+│   │   ├── ui/
+│   │   │   ├── index.html
+│   │   │   └── editor.ts
+│   │   └── backend/
+│   │       ├── backend.py
+│   │       ├── extract_prices.py
+│   │       └── update_pdf.py
+│   └── equipment/
+│       ├── manifest.json
+│       ├── ui/
+│       │   ├── index.html
+│       │   └── equipment.ts
+│       └── backend/
+│           ├── api.py          # FastAPI endpoints
+│           ├── models.py       # SQLAlchemy models
+│           ├── schemas.py      # Pydantic schemas
+│           ├── database.py     # DB connection
+│           ├── seed.py         # Initial data
+│           ├── alembic/        # DB migrations
+│           └── shipping/       # UPS integration (WIP)
+├── python/
+│   └── shared/                # Shared Python utilities
 ├── scripts/
-│   ├── dev.js              # Development launcher
-│   ├── copy-assets.js      # Build asset copier
-│   └── build-python.js     # PyInstaller bundler
-└── dist/                   # Build output
+│   ├── dev.js                 # Development launcher
+│   └── copy-assets.js         # Build asset copier
+└── dist/                      # Build output
+```
+
+## Database
+
+Equipment module uses PostgreSQL with SQLAlchemy ORM and Alembic migrations.
+
+```bash
+# Start database
+docker compose up -d
+
+# Run migrations (automatic on backend startup)
+cd modules/equipment/backend
+alembic upgrade head
 ```
 
 ## Roadmap
 
-See [Issue #5: Independent Module System](https://github.com/audiovideoron/inspirehub/issues/5) for the planned architecture to support independent module development and distribution.
+- [Issue #8: UPS API Integration](https://github.com/audiovideoron/inspirehub/issues/8) - Shipping automation with quotes, labels, and tracking
 
 ## License
 
