@@ -26,6 +26,10 @@
             <button class="nav-tab active" data-view="catalog">Catalog</button>
             <!-- Hotel-only tabs -->
             <button class="nav-tab nav-tab-hotel" data-view="my-requests" id="myRequestsTab">My Requests</button>
+            <button class="nav-tab nav-tab-hotel hidden" data-view="transfer-requests" id="transferRequestsTab">
+                Transfer Requests
+                <span class="tab-badge hidden" id="transferRequestsBadge">0</span>
+            </button>
             <!-- Warehouse-only tabs -->
             <button class="nav-tab nav-tab-admin hidden" data-view="inventory" id="inventoryTab">Inventory Management</button>
             <button class="nav-tab nav-tab-admin hidden" data-view="approvals" id="approvalsTab">
@@ -109,6 +113,39 @@
                 <div class="empty-icon">📋</div>
                 <p>No requests found</p>
                 <button class="btn btn-primary" id="newRequestFromEmpty">Browse Equipment</button>
+            </div>
+        </div>
+
+        <!-- Transfer Requests View (Hotel Only) -->
+        <div class="view-panel" id="transferRequestsView">
+            <!-- Transfer Request Filters -->
+            <div class="filters">
+                <div class="search-box">
+                    <input type="text" id="transferSearchInput" placeholder="Search requests..." />
+                </div>
+                <div class="status-filter">
+                    <select id="transferStatusFilter">
+                        <option value="">All Statuses</option>
+                        <option value="Submitted">Pending</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Denied">Denied</option>
+                        <option value="Fulfilled">Fulfilled</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Transfer Request List -->
+            <div class="transfer-queue" id="transferQueue">
+                <div class="loading-state" id="transferLoadingState">
+                    <div class="spinner"></div>
+                    <p>Loading transfer requests...</p>
+                </div>
+            </div>
+
+            <!-- Empty Transfer Requests State -->
+            <div class="empty-state hidden" id="transferEmptyState">
+                <div class="empty-icon">🔄</div>
+                <p>No transfer requests</p>
             </div>
         </div>
 

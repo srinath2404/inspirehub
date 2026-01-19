@@ -244,10 +244,15 @@ let wizardItems: WizardItem[] = [];
 let primaryTypeId: number | null = null;
 
 // My Requests State
-let currentView: 'catalog' | 'my-requests' | 'inventory' | 'approvals' = 'catalog';
+let currentView: 'catalog' | 'my-requests' | 'transfer-requests' | 'inventory' | 'approvals' = 'catalog';
 let myRequests: RequestDetail[] = [];
 let requestFilter = '';
 let requestStatusFilter = '';
+
+// Transfer Requests State (Hotels Only)
+let transferRequests: RequestDetail[] = [];
+let transferFilter = '';
+let transferStatusFilter = '';
 
 // Branch Config State
 let currentBranch: BranchConfig | null = null;
@@ -315,6 +320,8 @@ const navTabs = document.querySelectorAll('.nav-tab');
 const catalogView = document.getElementById('catalogView') as HTMLDivElement;
 const myRequestsView = document.getElementById('myRequestsView') as HTMLDivElement;
 const myRequestsTab = document.getElementById('myRequestsTab') as HTMLButtonElement;
+const transferRequestsView = document.getElementById('transferRequestsView') as HTMLDivElement;
+const transferRequestsTab = document.getElementById('transferRequestsTab') as HTMLButtonElement;
 const inventoryView = document.getElementById('inventoryView') as HTMLDivElement;
 const inventoryTab = document.getElementById('inventoryTab') as HTMLButtonElement;
 const pageTitle = document.getElementById('pageTitle') as HTMLHeadingElement;
@@ -326,6 +333,14 @@ const requestsEmptyState = document.getElementById('requestsEmptyState') as HTML
 const requestSearchInput = document.getElementById('requestSearchInput') as HTMLInputElement;
 const requestStatusFilterSelect = document.getElementById('requestStatusFilter') as HTMLSelectElement;
 const newRequestFromEmpty = document.getElementById('newRequestFromEmpty') as HTMLButtonElement;
+
+// Transfer Requests Elements (Hotels Only)
+const transferQueue = document.getElementById('transferQueue') as HTMLDivElement;
+const transferLoadingState = document.getElementById('transferLoadingState') as HTMLDivElement;
+const transferEmptyState = document.getElementById('transferEmptyState') as HTMLDivElement;
+const transferSearchInput = document.getElementById('transferSearchInput') as HTMLInputElement;
+const transferStatusFilterSelect = document.getElementById('transferStatusFilter') as HTMLSelectElement;
+const transferRequestsBadge = document.getElementById('transferRequestsBadge') as HTMLSpanElement;
 
 // Branch Setup Elements
 const branchSetupOverlay = document.getElementById('branchSetupOverlay') as HTMLDivElement;
@@ -501,6 +516,35 @@ async function fetchAllRequests(): Promise<RequestDetail[]> {
             }
         } catch (error) {
             console.warn(`Failed to fetch details for request ${req.id}:`, error);
+        }
+    }
+    return details;
+}
+
+async function fetchTransferRequests(): Promise<RequestDetail[]> {
+    // Fetch requests TO this location (transfer requests from other hotels)
+    // These are requests where source_location_id is this branch
+    if (!currentBranch) {
+        return [];
+    }
+    
+    // Fetch requests where source_location_id is this location
+    const response = await fetch(`${getBackendUrl()}/api/requests?source_location_id=${currentBranch.locationId}`);
+    if (!response.ok) {
+        throw new Error(`Failed to fetch transfer requests: ${response.status}`);
+    }
+    const requests: RequestResponse[] = await response.json();
+
+    // Fetch full details for each request
+    const details: RequestDetail[] = [];
+    for (const req of requests) {
+        try {
+            const detailResponse = await fetch(`${getBackendUrl()}/api/requests/${req.id}`);
+            if (detailResponse.ok) {
+                details.push(await detailResponse.json());
+            }
+        } catch (error) {
+            console.warn(`Failed to fetch details for transfer request ${req.id}:`, error);
         }
     }
     return details;
@@ -745,12 +789,14 @@ function updateUIForBranch(): void {
         // Warehouse sees: Catalog (read-only), Inventory Management, Approval Queue
         document.body.classList.add('warehouse-mode');
         myRequestsTab.classList.add('hidden');
+        transferRequestsTab.classList.add('hidden');
         inventoryTab.classList.remove('hidden');
         approvalsTab.classList.remove('hidden');
     } else {
-        // Hotels see: Catalog (with Request action), My Requests
+        // Hotels see: Catalog (with Request action), My Requests, Transfer Requests
         document.body.classList.remove('warehouse-mode');
         myRequestsTab.classList.remove('hidden');
+        transferRequestsTab.classList.remove('hidden');
         inventoryTab.classList.add('hidden');
         approvalsTab.classList.add('hidden');
     }
@@ -773,6 +819,18 @@ async function updateBadgeCounts(): Promise<void> {
             }
         } catch (error) {
             console.error('Failed to update approvals badge:', error);
+        }
+    } else {
+        // Count pending transfer requests for hotels
+        try {
+            const transfers = await fetchTransferRequests();
+            const pendingCount = transfers.filter((r: RequestDetail) => r.status === 'Submitted').length;
+            if (transferRequestsBadge) {
+                transferRequestsBadge.textContent = String(pendingCount);
+                transferRequestsBadge.classList.toggle('hidden', pendingCount === 0);
+            }
+        } catch (error) {
+            console.error('Failed to update transfer requests badge:', error);
         }
     }
 }
@@ -1047,7 +1105,7 @@ function updateBackendStatus(connected: boolean, message?: string): void {
 // Navigation Functions
 // ============================================================
 
-function switchView(view: 'catalog' | 'my-requests' | 'inventory' | 'approvals'): void {
+function switchView(view: 'catalog' | 'my-requests' | 'transfer-requests' | 'inventory' | 'approvals'): void {
     currentView = view;
 
     // Update tab states
@@ -1059,12 +1117,15 @@ function switchView(view: 'catalog' | 'my-requests' | 'inventory' | 'approvals')
     // Update view panels
     catalogView.classList.toggle('active', view === 'catalog');
     myRequestsView.classList.toggle('active', view === 'my-requests');
+    transferRequestsView.classList.toggle('active', view === 'transfer-requests');
     inventoryView.classList.toggle('active', view === 'inventory');
     approvalsView.classList.toggle('active', view === 'approvals');
 
     // Load data for the view
     if (view === 'my-requests') {
         loadMyRequests();
+    } else if (view === 'transfer-requests') {
+        loadTransferRequests();
     } else if (view === 'approvals') {
         loadApprovals();
     } else if (view === 'inventory') {
@@ -1818,6 +1879,196 @@ async function handleDenyConfirm(): Promise<void> {
 }
 
 // ============================================================
+// Transfer Requests Functions (Hotels Only)
+// ============================================================
+
+async function loadTransferRequests(): Promise<void> {
+    transferLoadingState.classList.remove('hidden');
+    transferEmptyState.classList.add('hidden');
+    transferQueue.innerHTML = '';
+    transferQueue.appendChild(transferLoadingState);
+
+    try {
+        transferRequests = await fetchTransferRequests();
+        transferLoadingState.classList.add('hidden');
+        renderTransferRequests();
+    } catch (error) {
+        console.error('Failed to load transfer requests:', error);
+        transferLoadingState.classList.add('hidden');
+        transferEmptyState.classList.remove('hidden');
+    }
+}
+
+function renderTransferRequests(): void {
+    // Filter transfer requests
+    let filtered = transferRequests;
+
+    if (transferFilter) {
+        const search = transferFilter.toLowerCase();
+        filtered = filtered.filter(req => {
+            const requesterName = req.requesting_location?.name?.toLowerCase() ?? '';
+            const items = req.lines.map(l => l.equipment_type?.name?.toLowerCase() ?? '').join(' ');
+            return requesterName.includes(search) ||
+                   items.includes(search) ||
+                   String(req.id).includes(search);
+        });
+    }
+
+    if (transferStatusFilter) {
+        filtered = filtered.filter(req => req.status === transferStatusFilter);
+    }
+
+    // Clear and render
+    transferQueue.innerHTML = '';
+
+    if (filtered.length === 0) {
+        transferEmptyState.classList.remove('hidden');
+        return;
+    }
+
+    transferEmptyState.classList.add('hidden');
+
+    for (const req of filtered) {
+        transferQueue.appendChild(renderTransferCard(req));
+    }
+}
+
+function renderTransferCard(req: RequestDetail): HTMLDivElement {
+    const card = document.createElement('div');
+    card.className = 'transfer-card';
+    card.dataset.requestId = String(req.id);
+
+    const statusClass = req.status.toLowerCase();
+    const submittedDate = new Date(req.submitted_at).toLocaleDateString();
+    const itemCount = req.lines.reduce((sum, l) => sum + l.quantity, 0);
+    const itemNames = req.lines
+        .map(l => l.equipment_type?.name ?? `Type #${l.equipment_type_id}`)
+        .slice(0, 2)
+        .join(', ');
+    const moreItems = req.lines.length > 2 ? ` +${req.lines.length - 2} more` : '';
+
+    card.innerHTML = `
+        <div class="transfer-card-header">
+            <div class="transfer-card-left">
+                <span class="transfer-requester">${escapeHtml(req.requesting_location?.name ?? 'Unknown')}</span>
+                <span class="transfer-date">${submittedDate}</span>
+                <div class="transfer-summary">
+                    <span class="transfer-summary-item">${itemCount} item${itemCount !== 1 ? 's' : ''}</span>
+                    <span class="transfer-summary-item">${escapeHtml(itemNames)}${moreItems}</span>
+                </div>
+            </div>
+            <div class="transfer-card-right">
+                <span class="status-badge ${statusClass}">${escapeHtml(req.status)}</span>
+            </div>
+        </div>
+        <div class="transfer-card-body">
+            <div class="transfer-info-grid">
+                <div class="transfer-info-item">
+                    <span class="transfer-info-label">Requested By</span>
+                    <span class="transfer-info-value">${escapeHtml(req.requesting_location?.name ?? 'Unknown')}</span>
+                </div>
+                <div class="transfer-info-item">
+                    <span class="transfer-info-label">Need By</span>
+                    <span class="transfer-info-value">${req.needed_from_date}</span>
+                </div>
+                <div class="transfer-info-item">
+                    <span class="transfer-info-label">Return By</span>
+                    <span class="transfer-info-value">${req.needed_until_date ?? 'Permanent'}</span>
+                </div>
+                ${req.job_name ? `
+                <div class="transfer-info-item">
+                    <span class="transfer-info-label">Job Name</span>
+                    <span class="transfer-info-value">${escapeHtml(req.job_name)}</span>
+                </div>
+                ` : ''}
+            </div>
+
+            <div class="transfer-items-section">
+                <h4>Items Requested</h4>
+                <div class="transfer-items-list">
+                    ${req.lines.map(line => `
+                        <div class="transfer-item">
+                            <div>
+                                <span class="transfer-item-name">${escapeHtml(line.equipment_type?.name ?? `Type #${line.equipment_type_id}`)}</span>
+                            </div>
+                            <div class="flex-row-center">
+                                <span class="transfer-item-qty">x${line.quantity}</span>
+                                <span class="transfer-item-status ${line.assigned_item_id ? 'assigned' : 'pending'}">
+                                    ${line.assigned_item_id ? 'Assigned' : 'Pending'}
+                                </span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+
+            ${req.notes ? `
+            <div class="transfer-notes">
+                <div class="transfer-notes-label">Notes</div>
+                <div class="transfer-notes-text">${escapeHtml(req.notes)}</div>
+            </div>
+            ` : ''}
+
+            ${req.denial_reason ? `
+            <div class="denial-reason">
+                <div class="denial-reason-label">Denial Reason</div>
+                <div class="denial-reason-text">${escapeHtml(req.denial_reason)}</div>
+            </div>
+            ` : ''}
+
+            ${(req.status === 'Submitted') ? `
+            <div class="transfer-actions">
+                <button class="btn btn-success btn-sm transfer-approve-btn" data-request-id="${req.id}">Approve</button>
+                <button class="btn btn-danger btn-sm transfer-deny-btn" data-request-id="${req.id}">Deny</button>
+            </div>
+            ` : ''}
+        </div>
+    `;
+
+    // Add event listeners
+    const approveBtn = card.querySelector('.transfer-approve-btn');
+    const denyBtn = card.querySelector('.transfer-deny-btn');
+
+    if (approveBtn) {
+        approveBtn.addEventListener('click', async () => {
+            await handleTransferApprove(req.id);
+        });
+    }
+
+    if (denyBtn) {
+        denyBtn.addEventListener('click', () => {
+            openTransferDenialModal(req.id);
+        });
+    }
+
+    return card;
+}
+
+let pendingTransferDenialRequestId: number | null = null;
+
+function openTransferDenialModal(requestId: number): void {
+    pendingTransferDenialRequestId = requestId;
+    denialReasonInput.value = '';
+    denialModal.classList.add('active');
+    denialReasonInput.focus();
+}
+
+async function handleTransferApprove(requestId: number): Promise<void> {
+    logEvent(`Approving transfer request: ${requestId}`);
+    try {
+        await approveRequest(requestId);
+        logEvent(`Transfer request approved: ${requestId}`);
+        await loadTransferRequests();
+        await updateBadgeCounts();
+    } catch (error) {
+        const errMsg = error instanceof Error ? error.message : 'Unknown error';
+        logEvent(`Transfer request approval failed: ${requestId} - ${errMsg}`, 'error');
+        console.error('Failed to approve transfer request:', error);
+        alert(`Failed to approve: ${errMsg}`);
+    }
+}
+
+// ============================================================
 // Inventory Management Functions (Warehouse Only)
 // ============================================================
 
@@ -2550,7 +2801,7 @@ async function init(): Promise<void> {
     // Navigation tabs
     navTabs.forEach(tab => {
         tab.addEventListener('click', () => {
-            const view = (tab as HTMLElement).dataset.view as 'catalog' | 'my-requests' | 'inventory' | 'approvals';
+            const view = (tab as HTMLElement).dataset.view as 'catalog' | 'my-requests' | 'transfer-requests' | 'inventory' | 'approvals';
             if (view) {
                 switchView(view);
             }
@@ -2570,6 +2821,17 @@ async function init(): Promise<void> {
 
     newRequestFromEmpty.addEventListener('click', () => {
         switchView('catalog');
+    });
+
+    // Transfer Requests filters (hotels only)
+    transferSearchInput.addEventListener('input', () => {
+        transferFilter = transferSearchInput.value.trim();
+        renderTransferRequests();
+    });
+
+    transferStatusFilterSelect.addEventListener('change', () => {
+        transferStatusFilter = transferStatusFilterSelect.value;
+        renderTransferRequests();
     });
 
     // Branch setup event listeners
