@@ -213,6 +213,8 @@ let categories: string[] = [];
 const availabilityByType: Map<number, AvailabilityResponse[]> = new Map();
 let currentFilter = '';
 let currentCategory = '';
+let sortColumn: 'name' | 'category' = 'name';
+let sortDirection: 'asc' | 'desc' = 'asc';
 
 // Wizard State
 let locations: Location[] = [];
@@ -246,11 +248,12 @@ let pendingTransferDenialRequestId: number | null = null;
 // DOM Elements
 // ============================================================
 
-const catalogGrid = document.getElementById('catalogGrid') as HTMLDivElement;
+const catalogBody = document.getElementById('catalogBody') as HTMLTableSectionElement;
 const loadingState = document.getElementById('loadingState') as HTMLDivElement;
 const emptyState = document.getElementById('emptyState') as HTMLDivElement;
 const searchInput = document.getElementById('searchInput') as HTMLInputElement;
 const categoryFilter = document.getElementById('categoryFilter') as HTMLSelectElement;
+const showUnavailableCheckbox = document.getElementById('showUnavailable') as HTMLInputElement;
 const backendStatus = document.getElementById('backendStatus') as HTMLDivElement;
 const detailModal = document.getElementById('detailModal') as HTMLDivElement;
 const modalTitle = document.getElementById('modalTitle') as HTMLHeadingElement;
@@ -752,62 +755,41 @@ function getCategoryIcon(category: string | null): string {
     return '📦';
 }
 
-function renderEquipmentCard(type: EquipmentType): HTMLDivElement {
-    const card = document.createElement('div');
-    card.className = 'equipment-card';
-    card.dataset.typeId = String(type.id);
+function renderEquipmentRow(type: EquipmentType): HTMLTableRowElement {
+    const row = document.createElement('tr');
+    row.className = 'catalog-row';
+    row.dataset.typeId = String(type.id);
 
     const availability = availabilityByType.get(type.id);
     const totalAvailable = availability?.reduce((sum, a) => sum + a.available_items, 0) ?? 0;
     const totalItems = availability?.reduce((sum, a) => sum + a.total_items, 0) ?? 0;
 
     let availClass = '';
-    if (totalAvailable === 0) availClass = 'none';
-    else if (totalAvailable < totalItems * 0.3) availClass = 'low';
+    if (totalAvailable === 0) availClass = 'avail-none';
+    else if (totalAvailable < totalItems * 0.3) availClass = 'avail-low';
 
-    const categoryClass = getCategoryClass(type.category);
-    const icon = getCategoryIcon(type.category);
-
-    card.innerHTML = `
-        <div class="card-image ${categoryClass}">
-            ${icon}
-        </div>
-        <div class="card-body">
-            <div class="card-title">${escapeHtml(type.name)}</div>
-            <div class="card-category">${escapeHtml(type.category ?? 'Uncategorized')}</div>
-            <div class="card-stats">
-                <div class="stat">
-                    <span class="stat-value ${availClass}">${totalAvailable}</span>
-                    <span class="stat-label">Available</span>
-                </div>
-                <div class="stat">
-                    <span class="stat-value">${totalItems}</span>
-                    <span class="stat-label">Total</span>
-                </div>
-            </div>
-            <div class="card-actions">
-                <button class="btn btn-secondary view-details-btn">Details</button>
-                <button class="btn btn-primary request-btn" ${totalAvailable === 0 ? 'disabled' : ''}>Request</button>
-            </div>
-        </div>
+    row.innerHTML = `
+        <td class="col-name">${escapeHtml(type.name)}</td>
+        <td class="col-category">${escapeHtml(type.category ?? 'Uncategorized')}</td>
+        <td class="col-available ${availClass}">${totalAvailable}</td>
+        <td class="col-total">${totalItems}</td>
+        <td class="col-action">
+            <button class="btn btn-sm btn-primary request-btn" ${totalAvailable === 0 ? 'disabled' : ''}>Request</button>
+        </td>
     `;
 
-    // Event listeners
-    card.querySelector('.view-details-btn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
+    // Click row to show details
+    row.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('.request-btn')) return;
         showDetailModal(type.id);
     });
 
-    card.querySelector('.request-btn')?.addEventListener('click', (e) => {
+    row.querySelector('.request-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         openRequestWizard(type.id);
     });
 
-    card.addEventListener('click', () => {
-        showDetailModal(type.id);
-    });
-
-    return card;
+    return row;
 }
 
 function renderCatalog(): void {
@@ -827,8 +809,31 @@ function renderCatalog(): void {
         filtered = filtered.filter(t => t.category === currentCategory);
     }
 
+    // Hide unavailable items unless checkbox is checked
+    if (!showUnavailableCheckbox.checked) {
+        filtered = filtered.filter(t => {
+            const availability = availabilityByType.get(t.id);
+            const totalAvailable = availability?.reduce((sum, a) => sum + a.available_items, 0) ?? 0;
+            return totalAvailable > 0;
+        });
+    }
+
+    // Sort
+    filtered = [...filtered].sort((a, b) => {
+        let aVal = sortColumn === 'name' ? a.name : (a.category ?? '');
+        let bVal = sortColumn === 'name' ? b.name : (b.category ?? '');
+        aVal = aVal.toLowerCase();
+        bVal = bVal.toLowerCase();
+        if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+        if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+        return 0;
+    });
+
+    // Update sort indicators
+    updateSortIndicators();
+
     // Clear and render
-    catalogGrid.innerHTML = '';
+    catalogBody.innerHTML = '';
 
     if (filtered.length === 0) {
         emptyState.classList.remove('hidden');
@@ -838,8 +843,28 @@ function renderCatalog(): void {
     emptyState.classList.add('hidden');
 
     for (const type of filtered) {
-        catalogGrid.appendChild(renderEquipmentCard(type));
+        catalogBody.appendChild(renderEquipmentRow(type));
     }
+}
+
+function updateSortIndicators(): void {
+    const headers = document.querySelectorAll('.catalog-table th[data-sort]');
+    headers.forEach(th => {
+        th.classList.remove('sort-asc', 'sort-desc');
+        if (th.getAttribute('data-sort') === sortColumn) {
+            th.classList.add(sortDirection === 'asc' ? 'sort-asc' : 'sort-desc');
+        }
+    });
+}
+
+function handleColumnSort(column: 'name' | 'category'): void {
+    if (sortColumn === column) {
+        sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+    } else {
+        sortColumn = column;
+        sortDirection = 'asc';
+    }
+    renderCatalog();
 }
 
 function populateCategoryFilter(): void {
@@ -2055,19 +2080,12 @@ async function openRequestWizard(typeId: number, preselectedSourceId?: number): 
         }
     }
 
-    // Populate source location dropdown
-    sourceLocationSelect.innerHTML = '<option value="">Select warehouse/location...</option>';
-    for (const loc of locations) {
-        const option = document.createElement('option');
-        option.value = String(loc.id);
-        option.textContent = `${loc.name} (${loc.branch_id})`;
-        sourceLocationSelect.appendChild(option);
-    }
+    // Initially disable source location - user must select dates first
+    sourceLocationSelect.innerHTML = '<option value="">Select date range first</option>';
+    sourceLocationSelect.disabled = true;
 
-    // Pre-select source location if provided
-    if (preselectedSourceId) {
-        sourceLocationSelect.value = String(preselectedSourceId);
-    }
+    // Store preselected source for later use after dates are entered
+    sourceLocationSelect.dataset.preselectedId = preselectedSourceId ? String(preselectedSourceId) : '';
 
     // Set default need-by date to tomorrow
     const tomorrow = new Date();
@@ -2097,11 +2115,74 @@ async function openRequestWizard(typeId: number, preselectedSourceId?: number): 
     closeModal();
     requestWizard.classList.add('active');
     updateWizardStep();
+
+    // Update source location dropdown based on initial date state
+    updateSourceLocationDropdown();
 }
 
 function closeWizard(): void {
     requestWizard.classList.remove('active');
     resetWizard();
+}
+
+function updateSourceLocationDropdown(): void {
+    // Check if dates are valid
+    const needByDate = needByDateInput.value;
+    const isPermanent = permanentTransferCheckbox.checked;
+    const returnByDate = returnByDateInput.value;
+
+    const datesValid = needByDate && (isPermanent || returnByDate);
+
+    if (!datesValid) {
+        sourceLocationSelect.innerHTML = '<option value="">Select date range first</option>';
+        sourceLocationSelect.disabled = true;
+        return;
+    }
+
+    // Get availability for the primary equipment type
+    if (!primaryTypeId) return;
+
+    const availability = availabilityByType.get(primaryTypeId) ?? [];
+
+    // Filter locations that have this equipment available
+    const availableLocationIds = new Set(
+        availability
+            .filter(a => a.available_items > 0)
+            .map(a => a.location_id)
+    );
+
+    // Filter out current branch (can't request from yourself)
+    const currentBranchId = currentBranch?.locationId;
+
+    // Populate dropdown with only available locations
+    sourceLocationSelect.innerHTML = '<option value="">Select source location...</option>';
+    let hasOptions = false;
+
+    for (const loc of locations) {
+        if (loc.id === currentBranchId) continue; // Skip own location
+        if (!availableLocationIds.has(loc.id)) continue; // Skip locations without availability
+
+        const option = document.createElement('option');
+        option.value = String(loc.id);
+        const avail = availability.find(a => a.location_id === loc.id);
+        option.textContent = `${loc.name} (${avail?.available_items ?? 0} available)`;
+        sourceLocationSelect.appendChild(option);
+        hasOptions = true;
+    }
+
+    if (!hasOptions) {
+        sourceLocationSelect.innerHTML = '<option value="">No locations have this item available</option>';
+        sourceLocationSelect.disabled = true;
+        return;
+    }
+
+    sourceLocationSelect.disabled = false;
+
+    // Restore preselected source if it's still available
+    const preselectedId = sourceLocationSelect.dataset.preselectedId;
+    if (preselectedId && availableLocationIds.has(parseInt(preselectedId))) {
+        sourceLocationSelect.value = preselectedId;
+    }
 }
 
 function updateWizardStep(): void {
@@ -2293,15 +2374,14 @@ function validateStep2(): boolean {
 }
 
 async function submitRequest(): Promise<void> {
-    // Get requesting location (user's branch) - for now use first non-warehouse location
-    const requestingLocation = locations.find(l => !l.is_warehouse) || locations[0];
-    if (!requestingLocation) {
-        alert('No requesting location available');
+    // Get requesting location from current branch
+    if (!currentBranch) {
+        alert('No branch selected');
         return;
     }
 
     const request: RequestCreate = {
-        requesting_location_id: requestingLocation.id,
+        requesting_location_id: currentBranch.locationId,
         source_location_id: parseInt(sourceLocationSelect.value),
         needed_from_date: needByDateInput.value,
         needed_until_date: permanentTransferCheckbox.checked ? null : returnByDateInput.value,
@@ -2463,6 +2543,18 @@ async function init(): Promise<void> {
         renderCatalog();
     });
 
+    showUnavailableCheckbox.addEventListener('change', () => {
+        renderCatalog();
+    });
+
+    // Column sort handlers
+    document.querySelectorAll('.catalog-table th[data-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+            const col = th.getAttribute('data-sort') as 'name' | 'category';
+            if (col) handleColumnSort(col);
+        });
+    });
+
     modalClose.addEventListener('click', closeModal);
     modalCancelBtn.addEventListener('click', closeModal);
     detailModal.addEventListener('click', (e) => {
@@ -2487,6 +2579,7 @@ async function init(): Promise<void> {
 
     permanentTransferCheckbox.addEventListener('change', () => {
         returnDateGroup.classList.toggle('hidden', permanentTransferCheckbox.checked);
+        updateSourceLocationDropdown();
     });
 
     needByDateInput.addEventListener('change', () => {
@@ -2494,6 +2587,11 @@ async function init(): Promise<void> {
         if (returnByDateInput.value && returnByDateInput.value < needByDateInput.value) {
             returnByDateInput.value = needByDateInput.value;
         }
+        updateSourceLocationDropdown();
+    });
+
+    returnByDateInput.addEventListener('change', () => {
+        updateSourceLocationDropdown();
     });
 
     addMoreItemsBtn.addEventListener('click', openItemPicker);

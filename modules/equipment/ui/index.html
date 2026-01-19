@@ -25,9 +25,9 @@
         <div class="nav-tabs">
             <button class="nav-tab active" data-view="catalog">Catalog</button>
             <!-- Hotel-only tabs -->
-            <button class="nav-tab nav-tab-hotel" data-view="my-requests" id="myRequestsTab">My Requests</button>
+            <button class="nav-tab nav-tab-hotel" data-view="my-requests" id="myRequestsTab">Warehouse Requests</button>
             <button class="nav-tab nav-tab-hotel" data-view="transfers" id="transfersTab">
-                Transfer Requests
+                Hotel → Hotel
                 <span class="tab-badge hidden" id="transfersBadge">0</span>
             </button>
             <!-- Warehouse-only tabs -->
@@ -50,20 +50,34 @@
                         <option value="">All Categories</option>
                     </select>
                 </div>
+                <label class="filter-checkbox">
+                    <input type="checkbox" id="showUnavailable" />
+                    <span>Show unavailable</span>
+                </label>
             </div>
 
-            <!-- Catalog Grid -->
-            <div class="catalog-grid" id="catalogGrid">
+            <!-- Catalog Table -->
+            <div class="catalog-table-container">
+                <table class="catalog-table" id="catalogTable">
+                    <thead>
+                        <tr>
+                            <th class="col-name sortable sort-asc" data-sort="name">Name</th>
+                            <th class="col-category sortable" data-sort="category">Category</th>
+                            <th class="col-available">Available</th>
+                            <th class="col-total">Total</th>
+                            <th class="col-action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="catalogBody">
+                    </tbody>
+                </table>
                 <div class="loading-state" id="loadingState">
                     <div class="spinner"></div>
                     <p>Loading equipment...</p>
                 </div>
-            </div>
-
-            <!-- Empty State -->
-            <div class="empty-state hidden" id="emptyState">
-                <div class="empty-icon">📦</div>
-                <p>No equipment found</p>
+                <div class="empty-state hidden" id="emptyState">
+                    <p>No equipment found</p>
+                </div>
             </div>
         </div>
 

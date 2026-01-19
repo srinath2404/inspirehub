@@ -105,107 +105,165 @@ body {
     min-width: 180px;
 }
 
-/* Catalog Grid */
-.catalog-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 20px;
-}
-
-/* Equipment Card */
-.equipment-card {
-    background: white;
-    border-radius: 10px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    overflow: hidden;
-    cursor: pointer;
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.equipment-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
-}
-
-.card-image {
-    height: 140px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+.filter-checkbox {
     display: flex;
     align-items: center;
-    justify-content: center;
-    color: white;
-    font-size: 48px;
+    gap: 6px;
+    font-size: 13px;
+    color: #666;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
 }
 
-.card-image.av { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-.card-image.furniture { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
-.card-image.staging { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
-.card-image.lighting { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
-.card-image.accessories { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); }
-
-.card-body {
-    padding: 15px;
+.filter-checkbox input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
 }
 
-.card-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: #1a1a1a;
-    margin-bottom: 6px;
+/* Catalog Table */
+.catalog-table-container {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    overflow: hidden;
 }
 
-.card-category {
+.catalog-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.catalog-table thead {
+    background: #f8f9fa;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.catalog-table th {
+    padding: 12px 16px;
+    text-align: left;
     font-size: 12px;
+    font-weight: 600;
     color: #666;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    margin-bottom: 10px;
 }
 
-.card-stats {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+.catalog-table th.col-available,
+.catalog-table th.col-total {
+    text-align: right;
 }
 
-.stat {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+.catalog-table th.col-action {
+    text-align: center;
+    width: 100px;
 }
 
-.stat-value {
-    font-size: 18px;
+.catalog-table tbody tr {
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.catalog-table tbody tr:hover {
+    background: #f8f9fa;
+}
+
+.catalog-table tbody tr:last-child {
+    border-bottom: none;
+}
+
+.catalog-table td {
+    padding: 12px 16px;
+    font-size: 14px;
+    color: #333;
+}
+
+.catalog-table td.col-name {
+    font-weight: 500;
+}
+
+.catalog-table td.col-category {
+    color: #666;
+    font-size: 13px;
+}
+
+.catalog-table td.col-available,
+.catalog-table td.col-total {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.catalog-table td.col-available {
     font-weight: 600;
     color: #28a745;
 }
 
-.stat-value.low {
+.catalog-table td.col-available.avail-low {
     color: #ffc107;
 }
 
-.stat-value.none {
+.catalog-table td.col-available.avail-none {
     color: #dc3545;
 }
 
-.stat-label {
-    font-size: 11px;
-    color: #888;
-    text-transform: uppercase;
+.catalog-table td.col-action {
+    text-align: center;
 }
 
-.has-parts-badge {
-    background: #e3f2fd;
-    color: #1976d2;
-    padding: 3px 8px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: 500;
+/* Sortable Columns */
+.catalog-table th.sortable {
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    padding-right: 24px;
+}
+
+.catalog-table th.sortable:hover {
+    background: #eef1f4;
+}
+
+.catalog-table th.sortable::after {
+    content: '';
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 4px solid transparent;
+    border-top-color: #ccc;
+    margin-top: 3px;
+}
+
+.catalog-table th.sortable::before {
+    content: '';
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 4px solid transparent;
+    border-bottom-color: #ccc;
+    margin-top: -9px;
+}
+
+.catalog-table th.sort-asc::after {
+    border-top-color: #333;
+}
+
+.catalog-table th.sort-asc::before {
+    border-bottom-color: #ccc;
+}
+
+.catalog-table th.sort-desc::before {
+    border-bottom-color: #333;
+}
+
+.catalog-table th.sort-desc::after {
+    border-top-color: #ccc;
 }
 
 /* Loading State */
 .loading-state {
-    grid-column: 1 / -1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -230,18 +288,12 @@ body {
 
 /* Empty State */
 .empty-state {
-    grid-column: 1 / -1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 60px 20px;
     color: #888;
-}
-
-.empty-icon {
-    font-size: 48px;
-    margin-bottom: 15px;
 }
 
 /* Placeholder State (Coming Soon) */
@@ -532,21 +584,6 @@ body {
     cursor: not-allowed;
 }
 
-/* Request button on card */
-.card-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid #eee;
-}
-
-.card-actions .btn {
-    flex: 1;
-    padding: 8px 12px;
-    font-size: 13px;
-}
-
 /* ============================================================
    Request Wizard Styles
    ============================================================ */
@@ -670,6 +707,12 @@ body {
 .form-group textarea:focus {
     outline: none;
     border-color: #0066cc;
+}
+
+.form-group select:disabled {
+    background: #f5f5f5;
+    color: #999;
+    cursor: not-allowed;
 }
 
 .form-group textarea {
