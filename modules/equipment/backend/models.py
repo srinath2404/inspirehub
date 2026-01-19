@@ -135,6 +135,9 @@ class EquipmentType(Base):
     # Relationships
     items: Mapped[list["EquipmentItem"]] = relationship(back_populates="equipment_type")
     request_lines: Mapped[list["RequestLine"]] = relationship(back_populates="equipment_type")
+    shipping_profile: Mapped["EquipmentShippingProfile | None"] = relationship(
+        back_populates="equipment_type", uselist=False
+    )
 
 
 class EquipmentItem(Base):
@@ -215,3 +218,38 @@ class RequestLine(Base):
     request: Mapped["Request"] = relationship(back_populates="lines")
     equipment_type: Mapped["EquipmentType"] = relationship(back_populates="request_lines")
     assigned_item: Mapped["EquipmentItem | None"] = relationship(back_populates="assigned_to_lines")
+
+
+class EquipmentShippingProfile(Base):
+    """Shipping dimensions and weight for equipment types.
+
+    Used by shipping integrations (UPS, etc.) to calculate rates.
+    One profile per equipment type.
+    """
+    __tablename__ = "equipment_shipping_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    equipment_type_id: Mapped[int] = mapped_column(ForeignKey("equipment_types.id"), unique=True, nullable=False)
+
+    # Package dimensions (inches)
+    length: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    width: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    height: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+
+    # Weight (pounds)
+    weight: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+
+    # Packaging
+    packaging_type: Mapped[str | None] = mapped_column(String(50))  # 'box', 'case', 'road_case', 'pallet'
+    requires_special_handling: Mapped[bool] = mapped_column(Boolean, default=False)
+    handling_instructions: Mapped[str | None] = mapped_column(Text)
+
+    # Declared value for insurance
+    declared_value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+
+    # Timestamps
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)
+
+    # Relationships
+    equipment_type: Mapped["EquipmentType"] = relationship(back_populates="shipping_profile")

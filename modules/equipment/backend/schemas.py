@@ -340,5 +340,41 @@ class TrackingResponse(BaseModel):
     events: list[TrackingEventResponse] = []
 
 
+# ============================================================
+# Equipment Shipping Profile Schemas
+# ============================================================
+
+class ShippingProfileBase(BaseModel):
+    """Base schema for equipment shipping profiles."""
+    length: Decimal | None = Field(None, ge=0, description="Length in inches")
+    width: Decimal | None = Field(None, ge=0, description="Width in inches")
+    height: Decimal | None = Field(None, ge=0, description="Height in inches")
+    weight: Decimal | None = Field(None, ge=0, description="Weight in pounds")
+    packaging_type: str | None = Field(None, max_length=50)
+    requires_special_handling: bool = False
+    handling_instructions: str | None = None
+    declared_value: Decimal | None = Field(None, ge=0)
+
+
+class ShippingProfileUpdate(ShippingProfileBase):
+    """Schema for updating a shipping profile."""
+    pass
+
+
+class ShippingProfileResponse(ShippingProfileBase):
+    """Schema for shipping profile response."""
+    id: int
+    equipment_type_id: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class EquipmentTypeWithShippingProfile(EquipmentTypeResponse):
+    """Schema for equipment type with shipping profile for Inventory Management."""
+    shipping_profile: ShippingProfileResponse | None = None
+
+
 # Update forward references
 EquipmentTypeWithParts.model_rebuild()

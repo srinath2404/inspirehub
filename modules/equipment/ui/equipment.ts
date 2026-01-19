@@ -196,6 +196,25 @@ interface TrackingResponse {
     events: TrackingEvent[];
 }
 
+interface ShippingProfile {
+    id: number;
+    equipment_type_id: number;
+    length: string | null;
+    width: string | null;
+    height: string | null;
+    weight: string | null;
+    packaging_type: string | null;
+    requires_special_handling: boolean;
+    handling_instructions: string | null;
+    declared_value: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+interface EquipmentTypeWithShippingProfile extends EquipmentType {
+    shipping_profile: ShippingProfile | null;
+}
+
 interface BranchConfig {
     branchId: string;
     locationId: number;
@@ -239,6 +258,13 @@ let approvalRequests: RequestDetail[] = [];
 let approvalFilter = '';
 let approvalStatusFilterValue = 'Submitted';
 let pendingDenialRequestId: number | null = null;
+
+// Inventory Management State (Warehouse Only)
+let shippingProfiles: EquipmentTypeWithShippingProfile[] = [];
+let inventoryFilter = '';
+let inventoryCategoryFilter = '';
+let showMissingProfilesOnly = false;
+let editingProfileTypeId: number | null = null;
 
 
 // ============================================================
@@ -324,6 +350,29 @@ const denialModalClose = document.getElementById('denialModalClose') as HTMLButt
 const denialReasonInput = document.getElementById('denialReasonInput') as HTMLTextAreaElement;
 const denialCancelBtn = document.getElementById('denialCancelBtn') as HTMLButtonElement;
 const denialConfirmBtn = document.getElementById('denialConfirmBtn') as HTMLButtonElement;
+
+// Inventory Management Elements (Warehouse Only)
+const inventoryBody = document.getElementById('inventoryBody') as HTMLTableSectionElement;
+const inventoryLoadingState = document.getElementById('inventoryLoadingState') as HTMLDivElement;
+const inventoryEmptyState = document.getElementById('inventoryEmptyState') as HTMLDivElement;
+const inventorySearchInput = document.getElementById('inventorySearchInput') as HTMLInputElement;
+const inventoryCategoryFilterSelect = document.getElementById('inventoryCategoryFilter') as HTMLSelectElement;
+const showMissingProfilesCheckbox = document.getElementById('showMissingProfiles') as HTMLInputElement;
+
+// Shipping Profile Modal Elements
+const shippingProfileModal = document.getElementById('shippingProfileModal') as HTMLDivElement;
+const shippingProfileModalClose = document.getElementById('shippingProfileModalClose') as HTMLButtonElement;
+const profileEquipmentName = document.getElementById('profileEquipmentName') as HTMLDivElement;
+const profileLength = document.getElementById('profileLength') as HTMLInputElement;
+const profileWidth = document.getElementById('profileWidth') as HTMLInputElement;
+const profileHeight = document.getElementById('profileHeight') as HTMLInputElement;
+const profileWeight = document.getElementById('profileWeight') as HTMLInputElement;
+const profilePackaging = document.getElementById('profilePackaging') as HTMLSelectElement;
+const profileDeclaredValue = document.getElementById('profileDeclaredValue') as HTMLInputElement;
+const profileSpecialHandling = document.getElementById('profileSpecialHandling') as HTMLInputElement;
+const profileHandlingInstructions = document.getElementById('profileHandlingInstructions') as HTMLTextAreaElement;
+const shippingProfileCancelBtn = document.getElementById('shippingProfileCancelBtn') as HTMLButtonElement;
+const shippingProfileSaveBtn = document.getElementById('shippingProfileSaveBtn') as HTMLButtonElement;
 
 
 // ============================================================
@@ -455,6 +504,35 @@ async function fetchAllRequests(): Promise<RequestDetail[]> {
         }
     }
     return details;
+}
+
+async function fetchShippingProfiles(): Promise<EquipmentTypeWithShippingProfile[]> {
+    const response = await fetch(`${getBackendUrl()}/api/shipping-profiles`);
+    if (!response.ok) {
+        throw new Error(`Failed to fetch shipping profiles: ${response.status}`);
+    }
+    return response.json();
+}
+
+async function updateShippingProfile(typeId: number, profileData: {
+    length?: number | null;
+    width?: number | null;
+    height?: number | null;
+    weight?: number | null;
+    packaging_type?: string | null;
+    requires_special_handling?: boolean;
+    handling_instructions?: string | null;
+    declared_value?: number | null;
+}): Promise<void> {
+    const response = await fetch(`${getBackendUrl()}/api/shipping-profiles/${typeId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData)
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(error.detail || `Failed to update shipping profile: ${response.status}`);
+    }
 }
 
 async function approveRequest(requestId: number): Promise<void> {
@@ -989,8 +1067,9 @@ function switchView(view: 'catalog' | 'my-requests' | 'inventory' | 'approvals')
         loadMyRequests();
     } else if (view === 'approvals') {
         loadApprovals();
+    } else if (view === 'inventory') {
+        loadInventory();
     }
-    // TODO: Add loader for 'inventory' when implemented
 }
 
 // ============================================================
@@ -1739,6 +1818,171 @@ async function handleDenyConfirm(): Promise<void> {
 }
 
 // ============================================================
+// Inventory Management Functions (Warehouse Only)
+// ============================================================
+
+async function loadInventory(): Promise<void> {
+    inventoryLoadingState.classList.remove('hidden');
+    inventoryEmptyState.classList.add('hidden');
+    inventoryBody.innerHTML = '';
+
+    try {
+        shippingProfiles = await fetchShippingProfiles();
+        inventoryLoadingState.classList.add('hidden');
+
+        // Populate category filter with unique categories
+        const inventoryCategories = [...new Set(shippingProfiles.map(et => et.category).filter(Boolean))].sort();
+        inventoryCategoryFilterSelect.innerHTML = '<option value="">All Categories</option>';
+        for (const cat of inventoryCategories) {
+            const option = document.createElement('option');
+            option.value = cat!;
+            option.textContent = cat!;
+            inventoryCategoryFilterSelect.appendChild(option);
+        }
+
+        renderInventory();
+    } catch (error) {
+        console.error('Failed to load shipping profiles:', error);
+        inventoryLoadingState.classList.add('hidden');
+        inventoryEmptyState.classList.remove('hidden');
+    }
+}
+
+function renderInventory(): void {
+    inventoryBody.innerHTML = '';
+
+    // Filter equipment types
+    let filtered = shippingProfiles;
+
+    // Filter by category
+    if (inventoryCategoryFilter) {
+        filtered = filtered.filter(et => et.category === inventoryCategoryFilter);
+    }
+
+    // Filter by search
+    if (inventoryFilter) {
+        const search = inventoryFilter.toLowerCase();
+        filtered = filtered.filter(et =>
+            et.name.toLowerCase().includes(search) ||
+            (et.category && et.category.toLowerCase().includes(search))
+        );
+    }
+
+    // Filter by missing profiles
+    if (showMissingProfilesOnly) {
+        filtered = filtered.filter(et => !et.shipping_profile);
+    }
+
+    if (filtered.length === 0) {
+        inventoryEmptyState.classList.remove('hidden');
+        return;
+    }
+
+    inventoryEmptyState.classList.add('hidden');
+
+    for (const et of filtered) {
+        inventoryBody.appendChild(renderInventoryRow(et));
+    }
+}
+
+function renderInventoryRow(et: EquipmentTypeWithShippingProfile): HTMLTableRowElement {
+    const row = document.createElement('tr');
+    row.dataset.typeId = String(et.id);
+
+    const profile = et.shipping_profile;
+    const hasMissingProfile = !profile;
+
+    if (hasMissingProfile) {
+        row.classList.add('missing-profile');
+    }
+
+    // Format dimensions
+    let dimensionsText = '-';
+    if (profile && profile.length && profile.width && profile.height) {
+        dimensionsText = `${parseFloat(profile.length).toFixed(0)}×${parseFloat(profile.width).toFixed(0)}×${parseFloat(profile.height).toFixed(0)}"`;
+    }
+
+    // Format weight
+    let weightText = '-';
+    if (profile && profile.weight) {
+        weightText = `${parseFloat(profile.weight).toFixed(0)} lbs`;
+    }
+
+    // Format packaging
+    let packagingText = '-';
+    if (profile && profile.packaging_type) {
+        packagingText = profile.packaging_type.replace(/_/g, ' ');
+    }
+
+    row.innerHTML = `
+        <td class="col-name">${escapeHtml(et.name)}</td>
+        <td class="col-category">${escapeHtml(et.category ?? 'Uncategorized')}</td>
+        <td class="col-dimensions">${hasMissingProfile ? '<span class="missing-badge">Not set</span>' : dimensionsText}</td>
+        <td class="col-weight">${hasMissingProfile ? '-' : weightText}</td>
+        <td class="col-packaging">${hasMissingProfile ? '-' : packagingText}</td>
+        <td class="col-action">
+            <button class="btn btn-sm btn-secondary edit-profile-btn">Edit</button>
+        </td>
+    `;
+
+    row.querySelector('.edit-profile-btn')?.addEventListener('click', () => {
+        openShippingProfileModal(et);
+    });
+
+    return row;
+}
+
+function openShippingProfileModal(et: EquipmentTypeWithShippingProfile): void {
+    editingProfileTypeId = et.id;
+    const profile = et.shipping_profile;
+
+    profileEquipmentName.textContent = et.name;
+
+    // Populate form fields
+    profileLength.value = profile?.length ? parseFloat(profile.length).toString() : '';
+    profileWidth.value = profile?.width ? parseFloat(profile.width).toString() : '';
+    profileHeight.value = profile?.height ? parseFloat(profile.height).toString() : '';
+    profileWeight.value = profile?.weight ? parseFloat(profile.weight).toString() : '';
+    profilePackaging.value = profile?.packaging_type ?? '';
+    profileDeclaredValue.value = profile?.declared_value ? parseFloat(profile.declared_value).toString() : '';
+    profileSpecialHandling.checked = profile?.requires_special_handling ?? false;
+    profileHandlingInstructions.value = profile?.handling_instructions ?? '';
+
+    shippingProfileModal.classList.add('active');
+}
+
+function closeShippingProfileModal(): void {
+    shippingProfileModal.classList.remove('active');
+    editingProfileTypeId = null;
+}
+
+async function saveShippingProfile(): Promise<void> {
+    if (!editingProfileTypeId) return;
+
+    const profileData = {
+        length: profileLength.value ? parseFloat(profileLength.value) : null,
+        width: profileWidth.value ? parseFloat(profileWidth.value) : null,
+        height: profileHeight.value ? parseFloat(profileHeight.value) : null,
+        weight: profileWeight.value ? parseFloat(profileWeight.value) : null,
+        packaging_type: profilePackaging.value || null,
+        declared_value: profileDeclaredValue.value ? parseFloat(profileDeclaredValue.value) : null,
+        requires_special_handling: profileSpecialHandling.checked,
+        handling_instructions: profileHandlingInstructions.value.trim() || null
+    };
+
+    try {
+        await updateShippingProfile(editingProfileTypeId, profileData);
+        closeShippingProfileModal();
+        await loadInventory(); // Reload the list
+    } catch (error) {
+        const errMsg = error instanceof Error ? error.message : 'Unknown error';
+        console.error('Failed to save shipping profile:', error);
+        alert(`Failed to save: ${errMsg}`);
+    }
+}
+
+
+// ============================================================
 // Request Wizard Functions
 // ============================================================
 
@@ -2355,6 +2599,30 @@ async function init(): Promise<void> {
         renderApprovals();
     });
 
+    // Inventory filters (warehouse only)
+    inventorySearchInput.addEventListener('input', () => {
+        inventoryFilter = inventorySearchInput.value.trim();
+        renderInventory();
+    });
+
+    inventoryCategoryFilterSelect.addEventListener('change', () => {
+        inventoryCategoryFilter = inventoryCategoryFilterSelect.value;
+        renderInventory();
+    });
+
+    showMissingProfilesCheckbox.addEventListener('change', () => {
+        showMissingProfilesOnly = showMissingProfilesCheckbox.checked;
+        renderInventory();
+    });
+
+    // Shipping profile modal event listeners
+    shippingProfileModalClose.addEventListener('click', closeShippingProfileModal);
+    shippingProfileCancelBtn.addEventListener('click', closeShippingProfileModal);
+    shippingProfileSaveBtn.addEventListener('click', saveShippingProfile);
+    shippingProfileModal.addEventListener('click', (e) => {
+        if (e.target === shippingProfileModal) closeShippingProfileModal();
+    });
+
     // Denial modal event listeners
     denialModalClose.addEventListener('click', closeDenialModal);
     denialCancelBtn.addEventListener('click', closeDenialModal);
@@ -2366,7 +2634,9 @@ async function init(): Promise<void> {
     // Escape key closes modals
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            if (denialModal.classList.contains('active')) {
+            if (shippingProfileModal.classList.contains('active')) {
+                closeShippingProfileModal();
+            } else if (denialModal.classList.contains('active')) {
                 closeDenialModal();
             } else if (itemPickerModal.classList.contains('active')) {
                 closeItemPicker();

@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from database import Base, engine, get_db
 from models import (
     EquipmentItem,
+    EquipmentShippingProfile,
     EquipmentType,
     ItemCondition,
     Location,
@@ -46,6 +47,7 @@ from schemas import (
     EquipmentTypeResponse,
     EquipmentTypeUpdate,
     EquipmentTypeWithParts,
+    EquipmentTypeWithShippingProfile,
     LocationCreate,
     LocationResponse,
     LocationUpdate,
@@ -57,6 +59,8 @@ from schemas import (
     RequestResponse,
     RequestUpdate,
     SelectShippingRequest,
+    ShippingProfileResponse,
+    ShippingProfileUpdate,
     ShippingQuoteResponse,
     ShippingQuotesResponse,
     TrackingEventResponse,
@@ -463,6 +467,87 @@ def remove_part_from_type(
     if result.rowcount == 0:  # type: ignore[attr-defined]
         raise HTTPException(status_code=404, detail="Part relationship not found")
     return {"message": "Part removed successfully"}
+
+
+# ============================================================
+# Shipping Profile Endpoints (Inventory Management)
+# ============================================================
+
+@app.get("/api/shipping-profiles", response_model=list[EquipmentTypeWithShippingProfile])
+def list_shipping_profiles(
+    category: str | None = None,
+    has_profile: bool | None = None,
+    db: Session = Depends(get_db)
+):
+    """List all equipment types with their shipping profiles.
+
+    Used by Inventory Management to display and edit shipping dimensions/weight.
+    """
+    query = db.query(EquipmentType).options(
+        joinedload(EquipmentType.shipping_profile)
+    ).order_by(EquipmentType.category, EquipmentType.name)
+
+    if category:
+        query = query.filter(EquipmentType.category == category)
+
+    equipment_types = query.all()
+
+    # Filter by has_profile if specified
+    if has_profile is not None:
+        if has_profile:
+            equipment_types = [et for et in equipment_types if et.shipping_profile is not None]
+        else:
+            equipment_types = [et for et in equipment_types if et.shipping_profile is None]
+
+    return equipment_types
+
+
+@app.get("/api/shipping-profiles/{type_id}", response_model=EquipmentTypeWithShippingProfile)
+def get_shipping_profile(type_id: int, db: Session = Depends(get_db)):
+    """Get a single equipment type with its shipping profile."""
+    equipment_type = db.query(EquipmentType).options(
+        joinedload(EquipmentType.shipping_profile)
+    ).filter(EquipmentType.id == type_id).first()
+
+    if not equipment_type:
+        raise HTTPException(status_code=404, detail="Equipment type not found")
+
+    return equipment_type
+
+
+@app.put("/api/shipping-profiles/{type_id}", response_model=ShippingProfileResponse)
+def update_shipping_profile(
+    type_id: int,
+    profile_data: ShippingProfileUpdate,
+    db: Session = Depends(get_db)
+):
+    """Update or create a shipping profile for an equipment type."""
+    # Verify equipment type exists
+    equipment_type = db.query(EquipmentType).filter(EquipmentType.id == type_id).first()
+    if not equipment_type:
+        raise HTTPException(status_code=404, detail="Equipment type not found")
+
+    # Get existing profile or create new one
+    profile = db.query(EquipmentShippingProfile).filter(
+        EquipmentShippingProfile.equipment_type_id == type_id
+    ).first()
+
+    if profile:
+        # Update existing profile
+        for field, value in profile_data.model_dump(exclude_unset=True).items():
+            setattr(profile, field, value)
+        profile.updated_at = datetime.now(UTC)
+    else:
+        # Create new profile
+        profile = EquipmentShippingProfile(
+            equipment_type_id=type_id,
+            **profile_data.model_dump(exclude_unset=True)
+        )
+        db.add(profile)
+
+    db.commit()
+    db.refresh(profile)
+    return profile
 
 
 # ============================================================

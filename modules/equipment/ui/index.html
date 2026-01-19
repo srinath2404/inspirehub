@@ -114,11 +114,45 @@
 
         <!-- Inventory Management View (Warehouse Only) -->
         <div class="view-panel" id="inventoryView">
-            <div class="placeholder-state">
-                <div class="placeholder-icon">📊</div>
-                <h3>Inventory Management</h3>
-                <p>Track and manage equipment across all locations.</p>
-                <p class="placeholder-note">Coming soon</p>
+            <!-- Inventory Filters -->
+            <div class="filters">
+                <div class="search-box">
+                    <input type="text" id="inventorySearchInput" placeholder="Search equipment..." />
+                </div>
+                <div class="category-filter">
+                    <select id="inventoryCategoryFilter">
+                        <option value="">All Categories</option>
+                    </select>
+                </div>
+                <label class="filter-checkbox">
+                    <input type="checkbox" id="showMissingProfiles" />
+                    <span>Show missing profiles only</span>
+                </label>
+            </div>
+
+            <!-- Shipping Profiles Table -->
+            <div class="inventory-table-container">
+                <table class="inventory-table" id="inventoryTable">
+                    <thead>
+                        <tr>
+                            <th class="col-name">Equipment</th>
+                            <th class="col-category">Category</th>
+                            <th class="col-dimensions">Dimensions (L×W×H)</th>
+                            <th class="col-weight">Weight</th>
+                            <th class="col-packaging">Packaging</th>
+                            <th class="col-action">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryBody">
+                    </tbody>
+                </table>
+                <div class="loading-state" id="inventoryLoadingState">
+                    <div class="spinner"></div>
+                    <p>Loading shipping profiles...</p>
+                </div>
+                <div class="empty-state hidden" id="inventoryEmptyState">
+                    <p>No equipment found</p>
+                </div>
             </div>
         </div>
 
@@ -367,6 +401,76 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary" id="denialCancelBtn">Cancel</button>
                 <button class="btn btn-danger" id="denialConfirmBtn">Deny Request</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shipping Profile Edit Modal -->
+    <div class="modal" id="shippingProfileModal">
+        <div class="modal-content modal-md">
+            <div class="modal-header">
+                <h2 id="shippingProfileModalTitle">Edit Shipping Profile</h2>
+                <button class="modal-close" id="shippingProfileModalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="profile-equipment-name" id="profileEquipmentName"></div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="profileLength">Length (in)</label>
+                        <input type="number" id="profileLength" step="0.01" min="0" placeholder="0.00" />
+                    </div>
+                    <div class="form-group">
+                        <label for="profileWidth">Width (in)</label>
+                        <input type="number" id="profileWidth" step="0.01" min="0" placeholder="0.00" />
+                    </div>
+                    <div class="form-group">
+                        <label for="profileHeight">Height (in)</label>
+                        <input type="number" id="profileHeight" step="0.01" min="0" placeholder="0.00" />
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="profileWeight">Weight (lbs)</label>
+                        <input type="number" id="profileWeight" step="0.01" min="0" placeholder="0.00" />
+                    </div>
+                    <div class="form-group">
+                        <label for="profilePackaging">Packaging Type</label>
+                        <select id="profilePackaging">
+                            <option value="">Select...</option>
+                            <option value="box">Box</option>
+                            <option value="padded_case">Padded Case</option>
+                            <option value="road_case">Road Case</option>
+                            <option value="long_box">Long Box</option>
+                            <option value="crate">Crate</option>
+                            <option value="pallet">Pallet</option>
+                            <option value="none">None (ships as-is)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="profileDeclaredValue">Declared Value ($)</label>
+                        <input type="number" id="profileDeclaredValue" step="0.01" min="0" placeholder="0.00" />
+                    </div>
+                    <div class="form-group checkbox-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="profileSpecialHandling" />
+                            <span>Requires special handling</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group" id="handlingInstructionsGroup">
+                    <label for="profileHandlingInstructions">Handling Instructions</label>
+                    <textarea id="profileHandlingInstructions" rows="2" placeholder="Special handling notes..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="shippingProfileCancelBtn">Cancel</button>
+                <button class="btn btn-primary" id="shippingProfileSaveBtn">Save Profile</button>
             </div>
         </div>
     </div>

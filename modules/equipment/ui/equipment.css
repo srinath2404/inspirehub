@@ -2465,3 +2465,140 @@ body {
     color: #1976d2;
     cursor: pointer;
 }
+
+/* ============================================================
+   Inventory Management Styles
+   ============================================================ */
+
+.inventory-table-container {
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.inventory-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.inventory-table thead {
+    background: #f8f9fa;
+    position: sticky;
+    top: 0;
+}
+
+.inventory-table th {
+    padding: 12px 16px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 13px;
+    color: #555;
+    border-bottom: 2px solid #e0e0e0;
+}
+
+.inventory-table th.col-dimensions,
+.inventory-table th.col-weight {
+    text-align: center;
+}
+
+.inventory-table th.col-action {
+    width: 100px;
+    text-align: center;
+}
+
+.inventory-table tbody tr {
+    border-bottom: 1px solid #eee;
+    transition: background 0.15s;
+}
+
+.inventory-table tbody tr:hover {
+    background: #f5f5f5;
+}
+
+.inventory-table td {
+    padding: 12px 16px;
+    font-size: 14px;
+}
+
+.inventory-table td.col-name {
+    font-weight: 500;
+}
+
+.inventory-table td.col-category {
+    color: #666;
+    font-size: 13px;
+}
+
+.inventory-table td.col-dimensions,
+.inventory-table td.col-weight {
+    text-align: center;
+    font-family: 'SF Mono', Monaco, 'Consolas', monospace;
+    font-size: 13px;
+}
+
+.inventory-table td.col-packaging {
+    text-transform: capitalize;
+}
+
+.inventory-table td.col-action {
+    text-align: center;
+}
+
+/* Missing profile indicator */
+.inventory-table tr.missing-profile {
+    background: #fff8e1;
+}
+
+.inventory-table tr.missing-profile:hover {
+    background: #fff3cd;
+}
+
+.missing-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    background: #ffc107;
+    color: #333;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* ============================================================
+   Shipping Profile Modal Styles
+   ============================================================ */
+
+.modal-md {
+    max-width: 600px;
+}
+
+.profile-equipment-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    margin-bottom: 20px;
+}
+
+.form-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.form-row .form-group {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.checkbox-group {
+    display: flex;
+    align-items: center;
+    padding-top: 24px;
+}
+
+#handlingInstructionsGroup {
+    margin-top: 8px;
+}
