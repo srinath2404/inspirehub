@@ -662,14 +662,16 @@ function updateUIForBranch(): void {
             : `Equipment - ${currentBranch.locationName}`;
     }
 
-    // Show/hide tabs based on role
+    // Show/hide tabs and features based on role
     if (currentBranch.isWarehouse) {
-        // Warehouse sees: Catalog, Inventory Management, Approval Queue
+        // Warehouse sees: Catalog (read-only), Inventory Management, Approval Queue
+        document.body.classList.add('warehouse-mode');
         myRequestsTab.classList.add('hidden');
         inventoryTab.classList.remove('hidden');
         approvalsTab.classList.remove('hidden');
     } else {
-        // Hotels see: Catalog, My Requests
+        // Hotels see: Catalog (with Request action), My Requests
+        document.body.classList.remove('warehouse-mode');
         myRequestsTab.classList.remove('hidden');
         inventoryTab.classList.add('hidden');
         approvalsTab.classList.add('hidden');
@@ -1370,11 +1372,13 @@ function renderApprovalCard(req: RequestDetail): HTMLDivElement {
         `;
     }
 
+    const displayName = req.job_name ? escapeHtml(req.job_name) : `Request #${req.id}`;
+
     card.innerHTML = `
         <div class="approval-card-header">
             <div class="approval-card-left">
                 <div class="approval-card-title">
-                    <span class="approval-request-id">Request #${req.id}</span>
+                    <span class="approval-request-id">${displayName}</span>
                     <span class="approval-date">${submittedDate}</span>
                     <span class="status-badge ${req.status.toLowerCase()}">${escapeHtml(req.status)}</span>
                 </div>
