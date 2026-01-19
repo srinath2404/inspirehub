@@ -50,6 +50,7 @@ jobs:
         run: node scripts/inject-config.js
         env:
           BUGSPRAY_GITHUB_PAT: ${{ secrets.BUGSPRAY_GITHUB_PAT }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
       - name: Build Python backend (macOS)
         if: matrix.platform == 'mac'

@@ -24,6 +24,35 @@ import kill from "tree-kill";
 import { EventEmitter } from "events";
 
 // ============================================================
+// Build Config Loading
+// ============================================================
+
+interface BuildConfig {
+  DATABASE_URL?: string;
+}
+
+/**
+ * Load build-time configuration from config.json (injected during CI build).
+ * Falls back to environment variables for development.
+ */
+function loadBuildConfig(): BuildConfig {
+  // First try environment variable (for development)
+  if (process.env.DATABASE_URL) {
+    return { DATABASE_URL: process.env.DATABASE_URL };
+  }
+  // Then try config file (for packaged app)
+  try {
+    const configPath = path.join(__dirname, "..", "config.json");
+    const config = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+    return { DATABASE_URL: config.DATABASE_URL || "" };
+  } catch {
+    return {};
+  }
+}
+
+const buildConfig = loadBuildConfig();
+
+// ============================================================
 // Types
 // ============================================================
 
@@ -289,6 +318,12 @@ function sanitizeEnvironment(): NodeJS.ProcessEnv {
     if (process.env[varName] !== undefined) {
       sanitizedEnv[varName] = process.env[varName];
     }
+  }
+
+  // Add DATABASE_URL from build config (injected at build time or from env)
+  if (buildConfig.DATABASE_URL) {
+    sanitizedEnv.DATABASE_URL = buildConfig.DATABASE_URL;
+    log(`DATABASE_URL configured for backend`);
   }
 
   return sanitizedEnv;
