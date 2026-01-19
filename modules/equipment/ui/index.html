@@ -25,11 +25,7 @@
         <div class="nav-tabs">
             <button class="nav-tab active" data-view="catalog">Catalog</button>
             <!-- Hotel-only tabs -->
-            <button class="nav-tab nav-tab-hotel" data-view="my-requests" id="myRequestsTab">Warehouse Requests</button>
-            <button class="nav-tab nav-tab-hotel" data-view="transfers" id="transfersTab">
-                Hotel → Hotel
-                <span class="tab-badge hidden" id="transfersBadge">0</span>
-            </button>
+            <button class="nav-tab nav-tab-hotel" data-view="my-requests" id="myRequestsTab">My Requests</button>
             <!-- Warehouse-only tabs -->
             <button class="nav-tab nav-tab-admin hidden" data-view="inventory" id="inventoryTab">Inventory Management</button>
             <button class="nav-tab nav-tab-admin hidden" data-view="approvals" id="approvalsTab">
@@ -113,39 +109,6 @@
                 <div class="empty-icon">📋</div>
                 <p>No requests found</p>
                 <button class="btn btn-primary" id="newRequestFromEmpty">Browse Equipment</button>
-            </div>
-        </div>
-
-        <!-- Transfer Requests View (Hotel Only) -->
-        <div class="view-panel" id="transfersView">
-            <!-- Transfer Filters -->
-            <div class="filters">
-                <div class="search-box">
-                    <input type="text" id="transferSearchInput" placeholder="Search transfer requests..." />
-                </div>
-                <div class="status-filter">
-                    <select id="transferStatusFilter">
-                        <option value="Submitted">Pending Response</option>
-                        <option value="Approved">Approved</option>
-                        <option value="Denied">Denied</option>
-                        <option value="">All Statuses</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Transfer Request List -->
-            <div class="transfer-list" id="transferList">
-                <div class="loading-state" id="transfersLoadingState">
-                    <div class="spinner"></div>
-                    <p>Loading transfer requests...</p>
-                </div>
-            </div>
-
-            <!-- Empty Transfers State -->
-            <div class="empty-state hidden" id="transfersEmptyState">
-                <div class="empty-icon">🔄</div>
-                <p>No transfer requests</p>
-                <p class="empty-subtext">When other locations request equipment from your inventory, they'll appear here.</p>
             </div>
         </div>
 
@@ -236,6 +199,11 @@
                 <!-- Step 1: Dates -->
                 <div class="wizard-panel active" id="step1Panel">
                     <h3>When do you need this equipment?</h3>
+
+                    <div class="form-group">
+                        <label for="jobName">Job Name <span class="required">*</span></label>
+                        <input type="text" id="jobName" placeholder="e.g., Smith Wedding, Q1 Conference" maxlength="255" required />
+                    </div>
 
                     <div class="form-group">
                         <label for="sourceLocation">Source Location</label>
@@ -399,26 +367,6 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary" id="denialCancelBtn">Cancel</button>
                 <button class="btn btn-danger" id="denialConfirmBtn">Deny Request</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Transfer Denial Modal -->
-    <div class="modal" id="transferDenialModal">
-        <div class="modal-content modal-sm">
-            <div class="modal-header">
-                <h2>Deny Transfer Request</h2>
-                <button class="modal-close" id="transferDenialModalClose">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p class="denial-prompt">Please provide a reason for denying this transfer request:</p>
-                <div class="form-group">
-                    <textarea id="transferDenialReasonInput" rows="3" placeholder="Reason for denial..."></textarea>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-secondary" id="transferDenialCancelBtn">Cancel</button>
-                <button class="btn btn-danger" id="transferDenialConfirmBtn">Deny Transfer</button>
             </div>
         </div>
     </div>

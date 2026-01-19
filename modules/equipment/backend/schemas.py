@@ -188,6 +188,7 @@ class RequestCreate(BaseModel):
     needed_from_date: date
     needed_until_date: date | None = None  # Null = permanent transfer
     notes: str | None = None
+    job_name: str | None = Field(None, max_length=255)  # User-friendly name like "Smith Wedding"
     lines: list[RequestLineCreate] = Field(..., min_length=1)
 
 
@@ -225,6 +226,7 @@ class RequestResponse(BaseModel):
     reviewed_by_user_id: str | None
     denial_reason: str | None
     notes: str | None
+    job_name: str | None = None
     # Shipping fields
     ship_by_date: date | None = None
     tracking_number: str | None = None

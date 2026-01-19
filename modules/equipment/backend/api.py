@@ -652,6 +652,7 @@ def get_request(request_id: int, db: Session = Depends(get_db)):
         reviewed_by_user_id=req.reviewed_by_user_id,
         denial_reason=req.denial_reason,
         notes=req.notes,
+        job_name=req.job_name,
         requesting_location=LocationResponse(
             id=req.requesting_location.id,
             branch_id=req.requesting_location.branch_id,
@@ -717,6 +718,7 @@ def create_request(req: RequestCreate, db: Session = Depends(get_db)):
         needed_from_date=req.needed_from_date,
         needed_until_date=req.needed_until_date,
         notes=req.notes,
+        job_name=req.job_name,
         status=RequestStatus.SUBMITTED.value
     )
     db.add(db_request)

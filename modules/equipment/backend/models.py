@@ -178,6 +178,7 @@ class Request(Base):
     reviewed_by_user_id: Mapped[str | None] = mapped_column(String(255))
     denial_reason: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
+    job_name: Mapped[str | None] = mapped_column(String(255))  # User-friendly name like "Smith Wedding"
 
     # Shipping fields (for UPS integration)
     ship_by_date: Mapped[date | None] = mapped_column(Date)
